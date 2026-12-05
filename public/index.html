@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;padding:0;}
+  *{box-sizing:border-box;}
+  ::selection{background:oklch(0.78 0.13 195 / 0.35);}
+  ::-webkit-scrollbar{height:10px;width:10px;}
+  ::-webkit-scrollbar-thumb{background:oklch(0.34 0.01 258);border-radius:6px;}
+  ::-webkit-scrollbar-thumb:hover{background:oklch(0.42 0.01 258);}
+  ::-webkit-scrollbar-track{background:transparent;}
+  @keyframes readyPulse{0%,100%{box-shadow:0 0 0 0 oklch(0.80 0.15 155 / 0.55);}50%{box-shadow:0 0 0 5px oklch(0.80 0.15 155 / 0);}}
+  @keyframes flowDot{0%{left:-4%;opacity:0;}14%{opacity:1;}86%{opacity:1;}100%{left:104%;opacity:0;}}
+</style>
+</helmet>
+
+<div data-screen-label="ACE Hub" style="min-height:100vh;background:oklch(0.145 0.012 258);color:oklch(0.93 0.005 258);font-family:'IBM Plex Sans',system-ui,sans-serif;padding:56px 32px 70px;">
+  <div style="max-width:1120px;margin:0 auto;">
+
+    <!-- HERO -->
+    <header style="margin-bottom:42px;">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.3em;color:oklch(0.56 0.01 258);text-transform:uppercase;margin-bottom:14px;">AMBA · Cache Coherency</div>
+      <h1 style="font-size:46px;font-weight:600;letter-spacing:-0.025em;margin:0 0 14px;line-height:1.05;">ACE Explorer</h1>
+      <p style="font-size:16px;line-height:1.6;color:oklch(0.68 0.008 258);max-width:620px;margin:0;">An interactive, signal-level walkthrough of the AXI Coherency Extensions. Step through snoops, responses and cache-to-cache data transfers.</p>
+
+      <!-- thin animated rail -->
+      <div style="display:flex;align-items:center;gap:14px;margin-top:26px;max-width:560px;">
+        <span style="position:relative;flex:1;height:2px;border-radius:2px;background:oklch(0.26 0.01 258);overflow:visible;">
+          <span style="position:absolute;top:-2.5px;width:7px;height:7px;border-radius:50%;background:oklch(0.78 0.13 195);box-shadow:0 0 8px oklch(0.78 0.13 195);animation:flowDot 3.4s linear infinite;"></span>
+        </span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.5 0.01 258);white-space:nowrap;">ACE 4 · 5 · ready</span>
+      </div>
+    </header>
+
+    <!-- ============ ACE (READY) ============ -->
+    <a href="ACE-Explorer.dc.html" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;background:oklch(0.175 0.013 258);border:1px solid oklch(0.28 0.012 258);border-top:2px solid oklch(0.78 0.13 195);border-radius:14px;padding:26px 26px 22px;cursor:pointer;transition:transform .14s ease, box-shadow .14s ease, border-color .14s ease;" style-hover="transform:translateY(-4px);border-color:color-mix(in oklch, oklch(0.78 0.13 195) 55%, oklch(0.28 0.012 258));box-shadow:0 0 0 1px color-mix(in oklch, oklch(0.78 0.13 195) 40%, transparent), 0 18px 42px -16px oklch(0.78 0.13 195);">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:5px;">
+        <span style="display:flex;align-items:baseline;gap:9px;"><span style="font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;color:oklch(0.78 0.13 195);letter-spacing:-0.01em;">ACE</span><span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;color:oklch(0.56 0.01 258);">4 · 5</span></span>
+        <span style="display:inline-flex;align-items:center;gap:7px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:oklch(0.80 0.15 155);background:color-mix(in oklch, oklch(0.80 0.15 155) 12%, transparent);border:1px solid color-mix(in oklch, oklch(0.80 0.15 155) 38%, transparent);border-radius:20px;padding:4px 11px 4px 9px;">
+          <span style="width:7px;height:7px;border-radius:50%;background:oklch(0.80 0.15 155);animation:readyPulse 2.2s ease-in-out infinite;"></span>Ready
+        </span>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:oklch(0.58 0.01 258);margin-bottom:15px;">AXI Coherency Extensions</div>
+      <div style="font-size:14px;line-height:1.6;color:oklch(0.69 0.008 258);max-width:640px;margin-bottom:24px;">Cache-coherent AXI. Three snoop channels let caching masters share memory in hardware — dirty lines move cache-to-cache, no software flushes.</div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:26px;">
+        <div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;color:oklch(0.48 0.01 258);text-transform:uppercase;margin-bottom:11px;">Snoop channels</div>
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="min-width:40px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:oklch(0.78 0.13 195);background:color-mix(in oklch, oklch(0.78 0.13 195) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.78 0.13 195) 38%, transparent);border-radius:6px;padding:4px 9px;">AC</span>
+              <span style="font-size:13px;color:oklch(0.69 0.008 258);">Snoop address — the interconnect asks a cache about a line</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="min-width:40px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:oklch(0.72 0.17 330);background:color-mix(in oklch, oklch(0.72 0.17 330) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.72 0.17 330) 38%, transparent);border-radius:6px;padding:4px 9px;">CR</span>
+              <span style="font-size:13px;color:oklch(0.69 0.008 258);">Snoop response — what the cache did with the line</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="min-width:40px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:oklch(0.68 0.13 275);background:color-mix(in oklch, oklch(0.68 0.13 275) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.68 0.13 275) 38%, transparent);border-radius:6px;padding:4px 9px;">CD</span>
+              <span style="font-size:13px;color:oklch(0.69 0.008 258);">Snoop data — the line itself, passed cache-to-cache</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;color:oklch(0.48 0.01 258);text-transform:uppercase;margin-bottom:11px;">Cache line states · MOESI</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.68 0.008 258);background:oklch(0.2 0.011 258);border:1px solid oklch(0.3 0.012 258);border-radius:6px;padding:4px 9px;">Modified</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.68 0.008 258);background:oklch(0.2 0.011 258);border:1px solid oklch(0.3 0.012 258);border-radius:6px;padding:4px 9px;">Owned</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.68 0.008 258);background:oklch(0.2 0.011 258);border:1px solid oklch(0.3 0.012 258);border-radius:6px;padding:4px 9px;">Exclusive</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.68 0.008 258);background:oklch(0.2 0.011 258);border:1px solid oklch(0.3 0.012 258);border-radius:6px;padding:4px 9px;">Shared</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.68 0.008 258);background:oklch(0.2 0.011 258);border:1px solid oklch(0.3 0.012 258);border-radius:6px;padding:4px 9px;">Invalid</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:26px;display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:oklch(0.78 0.13 195);">Explore <span style="font-size:15px;">→</span></div>
+    </a>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1180,&quot;height&quot;:760}}"></script>
+</body>
+</html>
