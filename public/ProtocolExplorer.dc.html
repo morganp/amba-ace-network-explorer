@@ -34,7 +34,7 @@
 </div>
 <div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.13 195);border-radius:12px">
 <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.13 195);margin-bottom:9px">3 · ACKNOWLEDGE</div>
-<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">The requester confirms with RACK after a read or WACK after a write. Until the interconnect sees it, the line is still in flight and no other request for it may be answered.</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">The requester confirms with RACK after a read or WACK after a write. Until the interconnect sees it, the line is still in flight and the interconnect sends that manager no snoop for it.</div>
 </div>
 </div>
 <div style="margin-top:34px">
@@ -251,13 +251,13 @@ const LANES_LITE = ['ar', 'aw', 'w', 'r', 'b'];
 const TO_MGR = { r: 1, b: 1, ac: 1 };
 const LTAG = { ar: 'AR', aw: 'AW', w: 'W', r: 'R', b: 'B', ac: 'AC', cr: 'CR', cd: 'CD', ack: 'xACK' };
 
-const TX_ACE = ['ReadShared', 'ReadUnique', 'CleanUnique', 'MakeInvalid', 'WriteBack', 'DVM'];
+const TX_ACE = ['ReadShared', 'ReadUnique', 'CleanUnique', 'MakeUnique', 'WriteBack', 'DVM'];
 const TX_LITE = ['ReadOnce', 'WriteUnique', 'WriteLineUnique'];
 const TXL = { DVM: 'DVM TLBI' };
-const ARSNOOP = { ReadOnce: '0000', ReadShared: '0001', ReadUnique: '0111', CleanUnique: '1011', MakeInvalid: '1101', 'DVM Message': '1111', 'DVM Complete': '1110' };
+const ARSNOOP = { ReadOnce: '0000', ReadShared: '0001', ReadUnique: '0111', CleanUnique: '1011', MakeUnique: '1100', 'DVM Message': '1111', 'DVM Complete': '1110' };
 const AWSNOOP = { WriteUnique: '000', WriteLineUnique: '001', WriteBack: '011' };
 const ACSNOOP = { ReadOnce: '0000', ReadShared: '0001', ReadUnique: '0111', CleanInvalid: '1001', MakeInvalid: '1101', 'DVM Message': '1111' };
-const SNPOF = { ReadShared: 'ReadShared', ReadUnique: 'ReadUnique', CleanUnique: 'CleanInvalid', MakeInvalid: 'MakeInvalid', ReadOnce: 'ReadOnce', WriteUnique: 'CleanInvalid', WriteLineUnique: 'MakeInvalid', DVM: 'DVM Message' };
+const SNPOF = { ReadShared: 'ReadShared', ReadUnique: 'ReadUnique', CleanUnique: 'CleanInvalid', MakeUnique: 'MakeInvalid', ReadOnce: 'ReadOnce', WriteUnique: 'CleanInvalid', WriteLineUnique: 'MakeInvalid', DVM: 'DVM Message' };
 
 const FAULTS = [
   { id: 'none', label: 'NONE' },
@@ -307,12 +307,12 @@ const GLOSS = [
 const PAL = {
   ace: {
     name: 'ACE manager', sub: 'caching manager · five AXI channels and three snoop channels',
-    prose: 'A manager with a cache. It has the five AXI channels plus AC, CR and CD, and it acknowledges every cacheable read with RACK and every write with WACK. Its copy of the line is Invalid, SharedClean, UniqueClean, UniqueDirty or SharedDirty: the MOESI states under ACE’s own names.',
+    prose: 'A manager with a cache. It has the five AXI channels plus AC, CR and CD, and it acknowledges every read with RACK and every write with WACK. Its copy of the line is Invalid, SharedClean, UniqueClean, UniqueDirty or SharedDirty: the MOESI states under ACE’s own names.',
     rules: [
       'A snoop arrives on AC and is answered with exactly one response on CR, plus data on CD when the response says data is coming.',
       'It must be able to answer a snoop while its own requests are still outstanding. If the answer waits for its own read to finish, two managers can deadlock waiting for each other.',
       'Unique means no other cache holds the line. Dirty means memory is stale and someone must eventually write the line back.',
-      'RACK follows every cacheable read once R has been taken, WACK follows every write once B has been taken.',
+      'RACK follows every read once R has been taken, WACK follows every write once B has been taken.',
     ],
     ports: [
       { name: 'ARVALID · ARSNOOP · ARDOMAIN', note: 'out · read request, snoop type and shareability', color: C.ar },
@@ -332,7 +332,7 @@ const PAL = {
     rules: [
       'It can read the latest data and make its writes visible to every cache, but it never holds a line.',
       'Its accesses must carry a shareable domain. Without one the interconnect does not snoop and the DMA reads or writes around the caches.',
-      'ReadOnce, WriteUnique and WriteLineUnique are the transactions it can use. It cannot issue ReadShared, ReadUnique, CleanUnique, MakeInvalid or WriteBack, because there is no cache line to keep or give back.',
+      'ReadOnce, WriteUnique and WriteLineUnique are the coherent transactions this page lets it use. The specification also allows ReadNoSnoop, WriteNoSnoop, the maintenance transactions CleanShared, CleanInvalid and MakeInvalid, and barriers. It cannot issue ReadShared, ReadUnique, CleanUnique, MakeUnique or WriteBack, because there is no cache line to keep or give back.',
     ],
     ports: [
       { name: 'ARVALID · ARSNOOP · ARDOMAIN', note: 'out · read request', color: C.ar },
@@ -348,7 +348,7 @@ const PAL = {
     rules: [
       'It must snoop every cache that may hold the line. A snoop filter is only safe if it is a superset of what the caches hold.',
       'It must not answer the requester until every snoop has been answered. A missing CR stalls the transaction, not just the snooped cache.',
-      'It holds a line until it has seen RACK or WACK, and must not answer another request for that line before then.',
+      'It holds a line until it has seen RACK or WACK, and sends no snoop for that line to the same manager before then.',
       'DVM messages are sent to every caching manager, never filtered: they name no address, so no filter could decide.',
     ],
     ports: [
@@ -379,23 +379,23 @@ const REF_SIGNALS = [
   { name: 'CRVALID · CRREADY', meta: 'CR', color: C.cr, note: 'Snoop response channel handshake, from the cache back to the interconnect. Every snoop on AC gets exactly one response here.' },
   { name: 'CRRESP[4:0]', meta: 'CR', color: C.cr, note: 'Bit 0 DataTransfer, bit 1 Error, bit 2 PassDirty, bit 3 IsShared, bit 4 WasUnique. DataTransfer says a CD transfer follows.' },
   { name: 'CDVALID · CDDATA', meta: 'CD', color: C.cd, note: 'Snoop data channel, from the cache to the interconnect. CDLAST marks the last beat of the line. Sent only when CRRESP[0] is set.' },
-  { name: 'ARSNOOP · AWSNOOP', meta: 'AR · AW', color: C.ar, note: 'The coherent transaction the manager is issuing. ARSNOOP: ReadOnce 0000, ReadShared 0001, ReadUnique 0111, CleanUnique 1011, MakeInvalid 1101, DVM Complete 1110, DVM Message 1111. AWSNOOP: WriteUnique 000, WriteLineUnique 001, WriteBack 011.' },
+  { name: 'ARSNOOP · AWSNOOP', meta: 'AR · AW', color: C.ar, note: 'The coherent transaction the manager is issuing. ARSNOOP: ReadOnce 0000, ReadShared 0001, ReadUnique 0111, CleanUnique 1011, MakeUnique 1100, DVM Complete 1110, DVM Message 1111. AWSNOOP: WriteUnique 000, WriteLineUnique 001, WriteBack 011.' },
   { name: 'ARDOMAIN · AWDOMAIN', meta: 'AR · AW', color: AMBER, note: 'Shareability domain: Non-shareable 00, Inner Shareable 01, Outer Shareable 10, System 11. A Non-shareable access is not snooped.' },
   { name: 'RRESP[3:2]', meta: 'R', color: C.r, note: 'On an ACE read response the top two bits carry IsShared (bit 3) and PassDirty (bit 2). They tell the requester what state it may hold the line in.' },
   { name: 'RACK · WACK', meta: 'ack', color: C.ack, note: 'One-cycle acknowledgements from an ACE manager that it has accepted a read response or a write response. The interconnect uses them to know the line has settled. ACE-Lite managers have neither.' },
-  { name: 'CLK · RESETn', meta: 'global', note: 'One rising-edge clock and an active-LOW reset. Every channel is sampled on the rising edge.' },
+  { name: 'ACLK · ARESETn', meta: 'global', note: 'One rising-edge clock and an active-LOW reset. Every channel is sampled on the rising edge.' },
 ];
 
 const REF_BLOCKS = [
   { name: 'ReadOnce', meta: 'read', color: C.ar, note: 'Read the current value without keeping a copy. No state changes anywhere. The normal read for an ACE-Lite manager.' },
   { name: 'ReadShared', meta: 'read', color: C.ar, note: 'Read and keep a copy that others may also hold. The requester ends SharedClean if another copy remains, UniqueClean if it is the only one.' },
   { name: 'ReadUnique', meta: 'read', color: C.ar, note: 'Read a copy that no other cache may keep, because the requester is about to write. Every other copy is invalidated.' },
-  { name: 'CleanUnique', meta: 'upgrade', color: C.ar, note: 'The requester already holds the line shared and wants to write it. No data is read: other copies are invalidated and any dirty one is written back first.' },
-  { name: 'MakeInvalid', meta: 'upgrade', color: C.ar, note: 'Invalidate every other copy without writing anything back. Safe only when the requester is about to overwrite the whole line.' },
+  { name: 'CleanUnique', meta: 'upgrade', color: C.ar, note: 'The requester already holds the line, usually shared, and wants to write it. No data is read: other copies are invalidated and any dirty one is written back first.' },
+  { name: 'MakeUnique', meta: 'upgrade', color: C.ar, note: 'Obtain a Unique copy without reading data: every other copy is invalidated without writing anything back, and the requester ends UniqueDirty. Safe only when it is about to overwrite the whole line. Other caches see this as a MakeInvalid snoop.' },
   { name: 'WriteUnique', meta: 'write', color: C.aw, note: 'A partial write from a manager that keeps no copy. Other copies are cleaned and invalidated, then the write reaches memory.' },
   { name: 'WriteLineUnique', meta: 'write', color: C.aw, note: 'A full-line write from a manager that keeps no copy. Other copies are invalidated without being written back.' },
   { name: 'WriteBack', meta: 'write', color: C.aw, note: 'A cache gives a dirty line back to memory and ends Invalid. Not snooped, because it makes nobody else’s copy stale.' },
-  { name: 'DVM Message', meta: 'DVM', color: C.ac, note: 'A virtual-memory maintenance operation, such as a TLB invalidate, sent to every caching manager. A second message, Sync, asks for completion, and each manager answers with DVM Complete on AR.' },
+  { name: 'DVM Message', meta: 'DVM', color: C.ac, note: 'A virtual-memory maintenance operation, such as a TLB invalidate, sent to every caching manager. A second message, Sync, asks for completion. Each snooped manager answers with a DVM Complete on its own AR channel, and the interconnect reports completion to the originator with a DVM Complete on AC.' },
   { name: 'UD · SD · UC · SC · I', meta: 'states', color: VIOLET, note: 'UniqueDirty (Modified), SharedDirty (Owned), UniqueClean (Exclusive), SharedClean (Shared), Invalid. Unique allows a write; dirty means memory is stale; at most one cache may be unique, and at most one shared-dirty.' },
 ];
 
@@ -405,8 +405,8 @@ const CHECKLIST = [
   { n: '3', title: 'Use the right shareability domain', body: 'A Non-shareable access is assumed to be private, so the interconnect sends no snoop for it. Anything another manager might cache has to be Inner or Outer Shareable.', test: 'Break it with NON-SHAREABLE: a read while CPU1 holds the line dirty.' },
   { n: '4', title: 'Answer every snoop exactly once', body: 'Each address on AC gets one response on CR. The interconnect cannot finish the original transaction until it has them all, so one missing response stalls the requester.', test: 'Break it with NO CR: any transaction that snoops a cache.' },
   { n: '5', title: 'Answer snoops while your own requests are outstanding', body: 'A manager that waits for its own read before answering a snoop can deadlock against another manager doing the same. Snoop handling must not depend on the manager’s own requests completing.', test: 'Not a model control: check this in the manager’s design, not on the wires.' },
-  { n: '6', title: 'Do not lose dirty data', body: 'A dirty line must reach memory or move to another cache. CleanInvalid recovers it before invalidating; PassDirty hands it on; WriteBack returns it. MakeInvalid discards it, so use it only for a full-line overwrite.', test: 'Run WriteLineUnique and WriteUnique from the DMA while CPU1 holds the line UD, and compare.' },
-  { n: '7', title: 'Wait for RACK and WACK before releasing the line', body: 'The interconnect keeps the line busy until the requester acknowledges. Without that, a second request could be answered with a state the first requester has not yet taken.', test: 'Watch the xACK lane: the transaction is not over at R or B.' },
+  { n: '6', title: 'Do not lose dirty data', body: 'A dirty line must reach memory or move to another cache. CleanInvalid recovers it before invalidating; PassDirty hands it on; WriteBack returns it. MakeUnique discards it, so use it only for a full-line overwrite.', test: 'Run WriteLineUnique and WriteUnique from the DMA while CPU1 holds the line UD, and compare.' },
+  { n: '7', title: 'Wait for RACK and WACK before releasing the line', body: 'The interconnect keeps the line busy until the requester acknowledges. Without that, a snoop could reach a manager before it has taken the state it was given.', test: 'Watch the RACK or WACK lane: the transaction is not over at R or B.' },
   { n: '8', title: 'Broadcast DVM, never filter it', body: 'A DVM message names no address, so there is nothing to look up in a filter. It goes to every caching manager, and the Sync that follows is only answered when each has sent DVM Complete.', test: 'Run DVM TLBI from CPU0 with the filter on: every other cache is still snooped.' },
   { n: '9', title: 'ACE-Lite managers are coherent but not snooped', body: 'A DMA with no cache can use the coherent transactions and sees the latest data, but it must not be given snoop channels and the interconnect must not wait for a response from it.', test: 'Run ReadOnce from the DMA at L3 and look for any traffic on its link other than AR and R.' },
 ];
@@ -434,7 +434,7 @@ const RESP = (s, sop) => {
     return Object.assign(z, { dt: 1, sh: 1, wu, next: 'SD' });
   }
   if (sop === 'ReadUnique') return Object.assign(z, { dt: dirty ? 1 : 0, pd: dirty ? 1 : 0, wu, next: 'I' });
-  if (sop === 'CleanInvalid') return Object.assign(z, { dt: dirty ? 1 : 0, wu, next: 'I' });
+  if (sop === 'CleanInvalid') return Object.assign(z, { dt: dirty ? 1 : 0, pd: dirty ? 1 : 0, wu, next: 'I' });
   if (sop === 'MakeInvalid') return Object.assign(z, { wu, next: 'I' });
   return Object.assign(z, { dt: dirty ? 1 : 0, sh: 1, wu });
 };
@@ -493,7 +493,7 @@ class Component extends DCLogic {
       ReadShared: 'It wants a readable copy and will take a shared or a unique one.',
       ReadUnique: 'It wants the only copy because it is about to write, so every other copy must go.',
       CleanUnique: 'It already holds the line ' + SNAME[S0[R.id]] + ' and wants to write it. It needs exclusivity, not data.',
-      MakeInvalid: 'It will overwrite the whole line, so it needs no data, only every other copy gone.',
+      MakeUnique: 'It will overwrite the whole line, so it needs no data, only every other copy gone.',
       ReadOnce: 'It wants the current value and will keep no copy.',
       DVM: 'A DVM Message carrying a TLB invalidate. It names no address.',
       WriteBack: 'It is evicting a line it holds ' + SNAME[S0[R.id]] + ' and will end Invalid.',
@@ -508,7 +508,6 @@ class Component extends DCLogic {
 
     /* A transaction a manager is not allowed to issue from its present state. */
     let pre = null;
-    if (txn === 'CleanUnique' && S0[R.id] !== 'SC' && S0[R.id] !== 'SD') pre = { title: 'Transaction not allowed in this state', rule: 'CleanUnique is only issued by a cache that already holds the line shared, SharedClean or SharedDirty. A manager with no copy has to use ReadUnique, which fetches the data as well.', detail: rn + ' holds the line ' + SNAME[S0[R.id]] + ', so there is nothing to make unique.' };
     if (txn === 'WriteBack' && S0[R.id] !== 'UD' && S0[R.id] !== 'SD') pre = { title: 'Transaction not allowed in this state', rule: 'A WriteBack returns dirty data. A cache that holds the line clean has nothing to return: it can drop the line, or announce the drop with Evict.', detail: rn + ' holds the line ' + SNAME[S0[R.id]] + ', which is not dirty.' };
     if (pre) {
       E(2, 'ic', 'ic', 'rejected', 'pre', IC + ' sees a request that cannot be legal from ' + rn + '’s present state and has no way to serve it. ' + pre.detail, 'REJECTED', { kind: 'err' });
@@ -542,9 +541,14 @@ class Component extends DCLogic {
         tg.forEach((m) => E(tD + 3, m.id, 'ac', 'DVM Message · Sync', 'ac2', IC + ' forwards the Sync on AC to ' + m.name + '.', 'AC Sync', { enc: '1111' }));
         tg.forEach((m) => E(tD + 4, m.id, 'cr', 'CRRESP 0b00000', 'cr2', m.name + ' acknowledges the Sync on CR.', 'CR 0b00000', { crr: '00000' }));
         tg.forEach((m) => E(tD + 5, m.id, 'ar', 'DVM Complete', 'cmp', m.name + ' has finished the invalidate and says so with a DVM Complete on its own AR channel: ARSNOOP = 0b1110. This is the one time an ACE manager issues a request in answer to a snoop.', 'AR DVM Complete', { enc: '1110' }));
-        E(tD + 6, 'ic', 'ic', 'all complete', 'ic2', IC + ' has a DVM Complete from every caching manager, so the TLB invalidate has finished everywhere.', 'ALL COMPLETE');
+        tg.forEach((m) => E(tD + 6, m.id, 'r', 'R · OKAY', 'r3', IC + ' answers the DVM Complete from ' + m.name + ' on its R channel with RRESP = OKAY. Every request on AR gets its own response.', 'R OKAY', { rr: 'OKAY' }));
+        E(tD + 7, 'ic', 'ic', 'all complete', 'ic2', IC + ' has a DVM Complete from every caching manager, so the TLB invalidate has finished everywhere.', 'ALL COMPLETE');
+        if (R.kind === 'ace') {
+          E(tD + 8, R.id, 'ac', 'DVM Complete', 'ac3', IC + ' reports completion to ' + rn + ' with a DVM Complete on AC: ACSNOOP = 0b1110. The R response to the Sync waits for this.', 'AC DVM Complete', { enc: '1110' });
+          E(tD + 9, R.id, 'cr', 'CRRESP 0b00000', 'cr3', rn + ' acknowledges the DVM Complete on CR.', 'CR 0b00000', { crr: '00000' });
+        }
       }
-      const tR = tg.length ? tD + 7 : tD + 3;
+      const tR = tg.length ? tD + 10 : tD + 3;
       E(tR, R.id, 'r', 'R · OKAY', 'r2', IC + ' answers the Sync on R. ' + rn + ' now knows the TLB invalidate has completed in every cache.', 'R Sync done', { rr: 'OKAY' });
       E(tR + 1, R.id, 'ack', 'RACK', 'ack2', rn + ' raises RACK. The DVM operation is over.', 'RACK');
       return doneInfo({ period: tR + 3, vT: tR + 1, tgt: tg, endT: tR + 1, dvm: true, tD, tR });
@@ -601,7 +605,7 @@ class Component extends DCLogic {
     const tD = tS + 1;
     const provider = resp.find((x) => x.r.dt);
     const anySh = resp.some((x) => x.r.sh), anyPd = resp.some((x) => x.r.pd);
-    const needMemWrite = isW || (txn === 'CleanUnique' && provider && !provider.r.pd);
+    const needMemWrite = isW || (txn === 'CleanUnique' && provider && provider.r.dt);
     let tR, src = 'none';
 
     if (txn === 'WriteBack') {
@@ -612,10 +616,10 @@ class Component extends DCLogic {
           (isW ? (provider ? 'The dirty line recovered on CD will be merged with ' + rn + '’s write and written to memory once.' : 'Nobody had dirty data to recover. The write can go to memory.')
             : needMemWrite ? 'The dirty line from ' + provider.m.name + ' has to reach memory before ' + rn + ' may own the line.'
             : provider ? 'The data comes from ' + provider.m.name + '’s cache, not memory. Memory is not read.'
-            : (txn === 'CleanUnique' || txn === 'MakeInvalid') ? 'Every other copy is gone, so ' + rn + ' may hold the line Unique.'
+            : (txn === 'CleanUnique' || txn === 'MakeUnique') ? 'Every other copy is gone, so ' + rn + ' may hold the line Unique.'
             : 'No cache supplied data, so memory is read.'),
         'responses in');
-    } else if (!isW && txn !== 'CleanUnique' && txn !== 'MakeInvalid') {
+    } else if (!isW && txn !== 'CleanUnique' && txn !== 'MakeUnique') {
       E(tD, 'ic', 'ic', 'read memory', 'dec', 'Nothing was snooped, so memory is the only source. ' + IC + ' reads it.', 'to memory');
     }
 
@@ -627,7 +631,7 @@ class Component extends DCLogic {
       tR = tD + 3; src = 'writes';
       E(tR, R.id, 'b', 'B · OKAY', 'b', IC + ' answers ' + rn + ' on B: the write is complete and visible to every cache.', 'B OKAY');
       if (R.kind === 'ace') E(tR + 1, R.id, 'ack', 'WACK', 'ack', rn + ' takes the response and raises WACK. The interconnect may now release the line.', 'WACK');
-    } else if (txn === 'CleanUnique' || txn === 'MakeInvalid') {
+    } else if (txn === 'CleanUnique' || txn === 'MakeUnique') {
       if (needMemWrite) {
         E(tD, 'mem', 'aw', 'AW', 'maw', IC + ' writes the recovered dirty line to memory first. AW goes first, then the data.', 'AW');
         E(tD + 1, 'mem', 'w', 'W data', 'mw', 'The line follows on W: ' + DIRTYV + '.', 'W');
@@ -647,7 +651,7 @@ class Component extends DCLogic {
       }
       const stale = src === 'mem' && others.some((m) => (S0[m.id] === 'UD' || S0[m.id] === 'SD'));
       E(tR, R.id, 'r', 'R · ' + flags, 'r',
-        IC + ' returns the line to ' + rn + ' on R: ' + (src === 'cache' ? DIRTYV + ', from ' + provider.m.name + '’s cache' : MEMV + ', from memory') + '. RRESP[3:2] = ' + (anyPd ? 'PassDirty' : anySh ? 'IsShared' : 'neither flag') + '. ' +
+        IC + ' returns the line to ' + rn + ' on R: ' + (src === 'cache' ? DIRTYV + ', from ' + provider.m.name + '’s cache' : MEMV + ', from memory') + '. ' + (R.kind === 'lite' ? 'An ACE-Lite manager gets plain AXI response bits, with no IsShared or PassDirty. ' : 'RRESP[3:2] = ' + (anyPd ? 'PassDirty' : anySh ? 'IsShared' : 'neither flag') + '. ') +
           (txn === 'ReadOnce' ? 'A ReadOnce keeps no copy, so no state changes.' : anyPd ? rn + ' receives the dirty line and is now responsible for it.' : anySh ? 'A copy stays elsewhere, so ' + rn + ' must hold it Shared.' : 'Nobody else holds it, so ' + rn + ' may hold it Unique.') +
           (stale ? ' This is the OLD value: a newer one is sitting in a cache that was never asked.' : ''),
         'R ' + flags, { rr: flags, stale });
@@ -658,8 +662,8 @@ class Component extends DCLogic {
     let rEnd = S0[R.id];
     if (txn === 'ReadShared') rEnd = anySh || anyPd ? (anyPd ? 'SD' : 'SC') : 'UC';
     if (txn === 'ReadUnique') rEnd = anyPd ? 'UD' : 'UC';
-    if (txn === 'CleanUnique') rEnd = S0[R.id] === 'SD' ? 'UD' : 'UC';
-    if (txn === 'MakeInvalid') rEnd = 'UD';
+    if (txn === 'CleanUnique') rEnd = (S0[R.id] === 'SD' || S0[R.id] === 'UD') ? 'UD' : 'UC';
+    if (txn === 'MakeUnique') rEnd = 'UD';
     if (txn === 'WriteBack') rEnd = 'I';
     if (R.kind === 'lite') rEnd = 'I';
     if (rEnd !== S0[R.id]) { chg.push({ t: tR, id: R.id, from: S0[R.id], to: rEnd }); cur[R.id] = rEnd; }
@@ -688,7 +692,7 @@ class Component extends DCLogic {
       twowriters: { title: 'TWO CACHES HOLD THE LINE UNIQUE', rule: 'At most one cache may hold a line in a Unique state, and when one does no other cache may hold a valid copy. A snooped cache has to act on an invalidating snoop, not just answer it.', detail: 'Final states: ' + x.endS + '. Both can now write the line and neither sees the other’s writes.' },
       dual: { title: 'UNIQUE STATE WITH ANOTHER COPY', rule: 'At most one cache may hold a line in a Unique state, and when one does no other cache may hold a valid copy.', detail: 'Final states: ' + x.endS + '.' },
       sfmiss: { title: 'SNOOP FILTER MISSED A COPY', rule: 'A snoop filter must record every cache that may hold the line. An entry that is missing, or dropped without invalidating the cache, means a snoop that was needed is never sent.', detail: x.who + ' holds the line and was never asked. ' + (x.isW ? 'Its copy survives the write and will overwrite it later.' : x.rn + ' read memory, which is stale: it got ' + MEMV + ' when the latest value is ' + DIRTYV + '.') + ' Final states: ' + x.endS + '.' },
-      nonshare: { title: 'WRONG SHAREABILITY DOMAIN', rule: 'Only Inner Shareable and Outer Shareable accesses are snooped. A Non-shareable access is taken to be private to its manager, so no other cache is consulted.', detail: x.who + ' holds the line and was never asked. ' + (x.isW ? 'Its copy survives the write and will overwrite it later.' : x.rn + ' read memory and got ' + MEMV + (x.who ? ' while the latest value ' + DIRTYV + ' is in a cache' : '') + '.') + ' Final states: ' + x.endS + '.' },
+      nonshare: { title: 'WRONG SHAREABILITY DOMAIN', rule: 'ReadShared, ReadUnique and CleanUnique are coherent transactions, and the specification only allows them with an Inner Shareable or Outer Shareable domain. A Non-shareable access is taken to be private to its manager, so no other cache is consulted.', detail: x.who + ' holds the line and was never asked. ' + (x.isW ? 'Its copy survives the write and will overwrite it later.' : x.rn + ' read memory and got ' + MEMV + (x.who ? ' while the latest value ' + DIRTYV + ' is in a cache' : '') + '.') + ' Final states: ' + x.endS + '.' },
       stale: { title: 'DIRTY LINE NEVER SNOOPED', rule: 'Every cache that may hold the line must be snooped by a coherent transaction. A dirty copy that is missed makes memory stale and the requester’s data wrong.', detail: x.who + ' holds dirty data and was not asked. Final states: ' + x.endS + '.' },
     };
     return T[k];
@@ -807,7 +811,7 @@ class Component extends DCLogic {
       if ((p.resp || []).some((x) => x.m.id === m.id && x.r.dt)) rows.push(V('CDVALID · ' + m.name, C.cd, m.id, 'cd'));
     });
     if (p.isW) rows.push(V('BVALID · ' + rn, C.b, R.id, 'b'));
-    else rows.push(V('RVALID · ' + rn, C.r, R.id, 'r'), B('RRESP[3:2]', C.r, R.id, 'r', (e) => e.rr || ''));
+    else rows.push(V('RVALID · ' + rn, C.r, R.id, 'r'), B(R.kind === 'lite' ? 'RRESP' : 'RRESP[3:2]', C.r, R.id, 'r', (e) => e.rr || ''));
     if (R.kind === 'ace' && !p.hang) rows.push(V((p.isW ? 'WACK · ' : 'RACK · ') + rn, C.ack, R.id, 'ack'));
     if (p.src === 'mem') rows.push(V('mem ARVALID', C.ar, 'mem', 'ar'), V('mem RVALID', C.r, 'mem', 'r'));
     if (p.src === 'writes') rows.push(V('mem AWVALID', C.aw, 'mem', 'aw'), V('mem WVALID', C.w, 'mem', 'w'), V('mem BVALID', C.b, 'mem', 'b'));
@@ -881,7 +885,6 @@ class Component extends DCLogic {
     const allowed = R.kind === 'ace' ? TX_ACE : TX_LITE;
     g.push({ title: 'TRANSACTION', color: 'oklch(0.48 0.01 258)', note: R.kind === 'lite' ? 'An ACE-Lite manager has no cache, so it cannot upgrade or write back a line.' : '', rows: [{ label: '', chips: allowed.map((x) => this.chip(TXL[x] || x, x === p.txn, C.ar, () => {
       const o = { txn: x }, ls = Object.assign({}, st.ls);
-      if (x === 'CleanUnique' && ls[R.id] !== 'SC' && ls[R.id] !== 'SD') { ls[R.id] = 'SC'; o.ls = ls; }
       if (x === 'WriteBack' && ls[R.id] !== 'UD' && ls[R.id] !== 'SD') { ls[R.id] = 'UD'; o.ls = ls; }
       this.patch(o);
     })) }] });
@@ -906,7 +909,7 @@ class Component extends DCLogic {
     if (p.violation) return '';
     return ({
       sfmiss: 'No effect with this setup. It needs the filter on, a cache holding the line, and a coherent transaction.',
-      twowriters: 'No effect with this setup. It needs an invalidating transaction (ReadUnique, CleanUnique, MakeInvalid, WriteUnique or WriteLineUnique) and another cache holding the line.',
+      twowriters: 'No effect with this setup. It needs an invalidating transaction (ReadUnique, CleanUnique, MakeUnique, WriteUnique or WriteLineUnique) and another cache holding the line.',
       nonshare: 'No effect with this setup. It needs another cache holding the line.',
       nosnoop: 'No effect with this setup. It needs at least one cache to be snooped.',
     })[f] || '';
