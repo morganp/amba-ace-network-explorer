@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACE Network Explorer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>ACE Network Explorer</title>
+<script src="./ds-base.js"></script>
+<style>html,body{margin:0;padding:0;background:oklch(0.145 0.012 258)}*{box-sizing:border-box}a{color:oklch(0.78 0.13 195);text-decoration:none}a:hover{color:oklch(0.86 0.10 195)}::selection{background:oklch(0.78 0.13 195 / 0.30)}::-webkit-scrollbar{height:10px;width:10px}::-webkit-scrollbar-thumb{background:oklch(0.34 0.01 258);border-radius:6px}::-webkit-scrollbar-thumb:hover{background:oklch(0.42 0.01 258)}::-webkit-scrollbar-track{background:transparent}input{font:500 12px/1 'JetBrains Mono',monospace;color:oklch(0.9 0.005 258);background:oklch(0.20 0.011 258);border:1px solid oklch(0.3 0.012 258);border-radius:6px;padding:6px 8px;width:112px;outline:none}input:focus{border-color:oklch(0.78 0.13 195)}</style>
+</helmet>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ExplorerShell" protocol="ACE" title="Network Explorer" crumbs="{{ crumbs }}" status-line="{{ statusLine }}" status-note="{{ statusNote }}" views="{{ views }}" active-view="{{ view }}" on-view="{{ onView }}" nav-note="Blocks follow AMBA ACE (IHI 0022). Signal, state and transaction names follow the specification. Older documents call managers and subordinates masters and slaves." clock="{{ clock }}" hint-size="100%,100vh">
+
+<sc-if value="{{ isNetwork }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.78 0.13 195)">NETWORK · ACE</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">{{ levelTitle }}</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">ACE (AXI Coherency Extensions) keeps several caches consistent in hardware. A caching manager keeps the five AXI channels, <strong style="color:oklch(0.78 0.14 235)">AR</strong> and <strong style="color:oklch(0.72 0.17 305)">R</strong> for reads, <strong style="color:oklch(0.80 0.15 35)">AW</strong>, <strong style="color:oklch(0.85 0.15 90)">W</strong> and <strong style="color:oklch(0.80 0.15 155)">B</strong> for writes, and gains three snoop channels that run the other way: <strong style="color:oklch(0.78 0.13 195)">AC</strong> carries a snoop address from the interconnect to a cache, <strong style="color:oklch(0.72 0.17 330)">CR</strong> returns that cache’s response, and <strong style="color:oklch(0.68 0.13 275)">CD</strong> returns the data when the cache supplies it.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">The interconnect is the <strong style="color:oklch(0.93 0.005 258)">point of coherency</strong>. It orders requests to each line, works out which caches could hold a copy, snoops them, collects every response and only then answers the requester. Each cache holds the line in one of five states, known together as MOESI: <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.93 0.005 258)">UD</span> is Modified, <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.93 0.005 258)">SD</span> Owned, <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.93 0.005 258)">UC</span> Exclusive, <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.93 0.005 258)">SC</span> Shared and <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.93 0.005 258)">I</span> Invalid. Unique means no other cache has a copy; dirty means memory is stale.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">Pick the requester and a transaction, set what each cache already holds, then press <strong style="color:oklch(0.93 0.005 258)">1 CLK</strong> to advance one cycle. <strong style="color:oklch(0.72 0.17 25)">Red</strong> on a wire or a node means a rule has been broken, and the page names the rule. Use <strong style="color:oklch(0.93 0.005 258)">BREAK IT</strong> to cause each failure on purpose.</p>
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px;max-width:1000px">
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.13 195);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.13 195);margin-bottom:9px">1 · SNOOP</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">Every coherent request is turned into a snoop for each cache that might hold the line: a filter names them, or the interconnect asks all of them. A snoop is a question about one line, not a data transfer.</div>
+</div>
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.13 195);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.13 195);margin-bottom:9px">2 · COLLECT</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">Each snooped cache answers once on CR, and sends CD if it holds the freshest data. The requester hears nothing until every answer is in, because the answers decide where the data comes from and what state it may be held in.</div>
+</div>
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.13 195);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.13 195);margin-bottom:9px">3 · ACKNOWLEDGE</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">The requester confirms with RACK after a read or WACK after a write. Until the interconnect sees it, the line is still in flight and no other request for it may be answered.</div>
+</div>
+</div>
+<div style="margin-top:34px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.LevelLadder" levels="{{ levels }}" active="{{ level }}" on-pick="{{ onLevel }}" accent="oklch(0.78 0.13 195)" hint-size="100%,90px"></x-import>
+</div>
+<div style="margin-top:18px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.NoteCard" label="{{ levelLabel }}" accent="oklch(0.78 0.13 195)" hint-size="100%,90px">{{ levelNote }}</x-import>
+</div>
+
+<div style="margin-top:34px;padding:22px 22px 20px;background:oklch(0.128 0.011 258);border:1px solid oklch(0.26 0.011 258);border-radius:14px">
+<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258)">{{ topoLabel }}</div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;color:oklch(0.78 0.13 195)">{{ phaseLine }}</div>
+</div>
+<div style="overflow-x:auto;overflow-y:hidden;margin:20px 0 0">
+<div style="position:relative;width:{{ cw }}px;height:{{ ch }}px">
+<svg width="{{ cw }}" height="{{ ch }}" style="position:absolute;left:0;top:0">
+<defs>
+<marker id="arw-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.78 0.14 235)"></path></marker>
+<marker id="arw-r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.72 0.17 305)"></path></marker>
+<marker id="arw-aw" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.80 0.15 35)"></path></marker>
+<marker id="arw-w" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.85 0.15 90)"></path></marker>
+<marker id="arw-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.80 0.15 155)"></path></marker>
+<marker id="arw-ac" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.78 0.13 195)"></path></marker>
+<marker id="arw-cr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.72 0.17 330)"></path></marker>
+<marker id="arw-cd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.68 0.13 275)"></path></marker>
+<marker id="arw-ack" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.76 0.025 258)"></path></marker>
+<marker id="arw-err" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.72 0.17 25)"></path></marker>
+<marker id="arw-idle" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.34 0.01 258)"></path></marker>
+</defs>
+<sc-for list="{{ outEdges }}" as="e" hint-placeholder-count="20">
+<path d="{{ e.d }}" fill="none" stroke="{{ e.stroke }}" stroke-width="{{ e.sw }}" stroke-dasharray="{{ e.dash }}" marker-end="{{ e.marker }}" style="animation:flowF .9s linear infinite"></path>
+</sc-for>
+<sc-for list="{{ backEdges }}" as="e" hint-placeholder-count="10">
+<path d="{{ e.d }}" fill="none" stroke="{{ e.stroke }}" stroke-width="{{ e.sw }}" stroke-dasharray="{{ e.dash }}" marker-end="{{ e.marker }}" style="animation:flowB .9s linear infinite"></path>
+</sc-for>
+<sc-for list="{{ pads }}" as="p" hint-placeholder-count="40">
+<rect x="{{ p.x }}" y="{{ p.y }}" width="5" height="6" rx="1" fill="{{ p.fill }}"></rect>
+</sc-for>
+</svg>
+<sc-for list="{{ edgeLabels }}" as="t" hint-placeholder-count="30">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.EdgeLabel" label="{{ t.label }}" x="{{ t.x }}" y="{{ t.y }}" color="{{ t.color }}" bg="oklch(0.128 0.011 258)" hint-size="0,0"></x-import>
+</sc-for>
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="4">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.BlockNode" label="{{ n.label }}" range-color="{{ n.rangeColor }}" sub="{{ n.sub }}" range="{{ n.range }}" accent="{{ n.accent }}" selected="{{ n.selected }}" state="{{ n.state }}" state-color="{{ n.stateColor }}" controls="{{ n.controls }}" on-click="{{ n.onClick }}" width="{{ n.width }}" height="{{ n.height }}" x="{{ n.x }}" y="{{ n.y }}" hint-size="186px,120px"></x-import>
+</sc-for>
+</div>
+</div>
+<div style="margin-top:16px;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.56 0.01 258);max-width:900px;text-wrap:pretty">{{ canvasNote }}</div>
+<sc-if value="{{ canvasNote2 }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:10px;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300);max-width:900px;text-wrap:pretty">{{ canvasNote2 }}</div>
+</sc-if>
+<sc-if value="{{ hasViolation }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:18px;max-width:900px;padding:15px 18px 16px;border:1px solid color-mix(in oklch, oklch(0.72 0.17 25) 46%, transparent);border-left:3px solid oklch(0.72 0.17 25);background:color-mix(in oklch, oklch(0.72 0.17 25) 9%, oklch(0.155 0.012 258));border-radius:0 11px 11px 0">
+<div style="font:600 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.72 0.17 25);margin-bottom:9px">RULE BROKEN · {{ vioTitle }}</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.80 0.008 258);text-wrap:pretty">{{ vioRule }}</div>
+<div style="font:400 12px/1.7 'JetBrains Mono',monospace;color:oklch(0.66 0.008 258);margin-top:9px;text-wrap:pretty">{{ vioDetail }}</div>
+</div>
+</sc-if>
+<div style="margin-top:22px;padding-top:18px;border-top:1px solid oklch(0.26 0.011 258)">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258);margin-bottom:14px">NAMES ON THIS CANVAS</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:11px 26px">
+<sc-for list="{{ glossary }}" as="g" hint-placeholder-count="10">
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:{{ g.color }}">{{ g.name }}</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">{{ g.note }}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="margin-top:34px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.InspectorCard" name="{{ selName }}" sub="{{ selSub }}" accent="oklch(0.78 0.13 195)" prose="{{ selProse }}" rules="{{ selRules }}" ports="{{ selPorts }}" hint-size="100%,240px"></x-import>
+</div>
+
+<div style="display:flex;gap:20px;margin-top:34px;align-items:flex-start;flex-wrap:wrap">
+<div style="width:420px;flex:none;padding:22px;border:1px solid oklch(0.26 0.011 258);border-radius:12px;background:oklch(0.155 0.012 258)">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="5">
+<div style="margin-bottom:18px">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:{{ g.color }};margin-bottom:10px">{{ g.title }}</div>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+<sc-if value="{{ r.label }}" hint-placeholder-val="{{ true }}">
+<span style="width:62px;flex:none;font:400 10.5px/1 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258)">{{ r.label }}</span>
+</sc-if>
+<sc-for list="{{ r.chips }}" as="c" hint-placeholder-count="4">
+<span onClick="{{ c.onClick }}" style="cursor:pointer;font:500 10.5px/1 'JetBrains Mono',monospace;padding:7px 9px;border-radius:6px;background:{{ c.bg }};border:1px solid {{ c.border }};color:{{ c.color }}">{{ c.label }}</span>
+</sc-for>
+<sc-if value="{{ r.hasInput }}" hint-placeholder-val="{{ false }}">
+<input value="{{ r.name }}" onInput="{{ r.onInput }}" aria-label="Node name" />
+</sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ g.note }}" hint-placeholder-val="{{ false }}">
+<div style="font:400 10.5px/1.6 'JetBrains Mono',monospace;color:oklch(0.52 0.01 258);margin-top:4px;text-wrap:pretty">{{ g.note }}</div>
+</sc-if>
+</div>
+</sc-for>
+<div style="padding-top:16px;border-top:1px solid oklch(0.26 0.011 258)">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:10px">DECODE</div>
+<div style="font:400 12px/1.75 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300);text-wrap:pretty">{{ decodeText }}</div>
+</div>
+</div>
+<div style="flex:1;min-width:340px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.TraceLog" entries="{{ trace }}" label="TRACE" max="{{ 7 }}" hint-size="100%,220px"></x-import>
+</div>
+</div>
+
+<sc-if value="{{ showWave }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top:34px">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:oklch(0.48 0.01 258);margin-bottom:14px">WAVEFORM · {{ waveScope }} · {{ waveRev }}</div>
+<div style="border:1px solid oklch(0.26 0.011 258);border-radius:12px;background:oklch(0.155 0.012 258);padding:18px 0 14px;overflow-x:auto">
+<div style="display:flex;padding:0 18px 10px">
+<div style="width:176px;flex:none"></div>
+<sc-for list="{{ waveHdr }}" as="h" hint-placeholder-count="6">
+<div style="width:92px;flex:none;font:400 10px/1 'JetBrains Mono',monospace;color:{{ h.color }}">{{ h.label }}</div>
+</sc-for>
+</div>
+<sc-for list="{{ waveRows }}" as="row" hint-placeholder-count="12">
+<div style="display:flex;align-items:center;padding:0 18px;height:34px">
+<div style="width:176px;flex:none;font:400 11px/1 'JetBrains Mono',monospace;color:{{ row.color }};white-space:nowrap;overflow:hidden">{{ row.name }}</div>
+<div style="position:relative;height:26px;flex:none;width:{{ row.w }}px">
+<svg width="{{ row.w }}" height="26" style="position:absolute;left:0;top:0;display:block">
+<sc-for list="{{ row.paths }}" as="p" hint-placeholder-count="1">
+<path d="{{ p.d }}" fill="{{ p.fill }}" stroke="{{ p.stroke }}" stroke-width="1.5" stroke-dasharray="{{ p.dash }}" stroke-linejoin="round"></path>
+</sc-for>
+</svg>
+<sc-for list="{{ row.texts }}" as="tx" hint-placeholder-count="1">
+<div style="position:absolute;top:7px;text-align:center;font:400 9px/1 'JetBrains Mono',monospace;left:{{ tx.l }}px;width:{{ tx.w }}px;color:{{ tx.fill }}">{{ tx.v }}</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isReference }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.72 0.15 300)">REFERENCE</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">Snoop channels, transactions and line states</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">The signals, transactions and states this model drives. The five AXI channels behave as in AXI4 and are not repeated here.</p>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin:34px 0 14px">ACE SIGNALS</div>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ReferenceTable" rows="{{ refSignals }}" name-width="{{ 190 }}" hint-size="100%,420px"></x-import>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin:34px 0 14px">TRANSACTIONS, STATES AND BLOCKS</div>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ReferenceTable" rows="{{ refBlocks }}" name-width="{{ 190 }}" hint-size="100%,320px"></x-import>
+</div>
+</sc-if>
+
+<sc-if value="{{ isChecklist }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.85 0.15 90)">CHECKLIST</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">What to check when you build a coherent network</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">Each rule is one that the break-it controls on the Network view can violate. Run the failure first, then read the rule.</p>
+<div style="display:flex;flex-direction:column;gap:14px;margin-top:34px;max-width:900px">
+<sc-for list="{{ checklist }}" as="r" hint-placeholder-count="9">
+<div style="background:oklch(0.175 0.013 258);border:1px solid oklch(0.28 0.012 258);border-top:2px solid oklch(0.78 0.13 195);border-radius:12px;padding:18px 22px">
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+<span style="font:700 14px/1 'JetBrains Mono',monospace;color:oklch(0.78 0.13 195)">{{ r.n }}</span>
+<span style="font-size:18px;font-weight:600;letter-spacing:-.01em;color:oklch(0.93 0.005 258)">{{ r.title }}</span>
+</div>
+<p style="font-size:14.5px;line-height:1.6;color:oklch(0.72 0.008 258);margin:10px 0 0;text-wrap:pretty">{{ r.body }}</p>
+<div style="font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258);margin-top:10px;text-wrap:pretty">{{ r.test }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+</x-import>
+
+<template id="__bundler_thumbnail">
+<svg viewbox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+<rect width="240" height="240" fill="oklch(0.145 0.012 258)" />
+<rect x="24" y="64" width="46" height="38" rx="7" fill="none" stroke="oklch(0.78 0.13 195)" stroke-width="3" />
+<rect x="24" y="138" width="46" height="38" rx="7" fill="none" stroke="oklch(0.78 0.13 195)" stroke-width="3" />
+<rect x="98" y="52" width="44" height="136" rx="7" fill="none" stroke="oklch(0.78 0.13 195)" stroke-width="3" />
+<rect x="172" y="94" width="46" height="52" rx="7" fill="none" stroke="oklch(0.78 0.13 195)" stroke-width="3" />
+<path d="M70,78 H98" stroke="oklch(0.78 0.14 235)" stroke-width="3" stroke-dasharray="6 5" />
+<path d="M98,152 H70" stroke="oklch(0.78 0.13 195)" stroke-width="3" stroke-dasharray="6 5" />
+<path d="M70,164 H98" stroke="oklch(0.72 0.17 330)" stroke-width="3" stroke-dasharray="6 5" />
+<path d="M142,120 H172" stroke="oklch(0.72 0.17 305)" stroke-width="3" stroke-dasharray="6 5" />
+<text x="120" y="34" text-anchor="middle" fill="oklch(0.93 0.005 258)" font-family="ui-monospace,monospace" font-size="30" font-weight="700">ACE</text>
+<text x="120" y="216" text-anchor="middle" fill="oklch(0.56 0.01 258)" font-family="ui-monospace,monospace" font-size="17" letter-spacing="2">NETWORK</text>
+</svg>
+</template></x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000},&quot;showWaveform&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Explorer&quot;}}">
+const ACE = 'oklch(0.78 0.13 195)';
+/* Channel hues are the ones the AXI and ACE protocol pages already use, so a colour means the same
+   channel everywhere: AR 235, R 305, AW 35, W 90, B 155, AC 195, CR 330, CD 275. Red 25 is only ever
+   an error or a broken rule. */
+const C = {
+  ar: 'oklch(0.78 0.14 235)', r: 'oklch(0.72 0.17 305)', aw: 'oklch(0.80 0.15 35)', w: 'oklch(0.85 0.15 90)',
+  b: 'oklch(0.80 0.15 155)', ac: 'oklch(0.78 0.13 195)', cr: 'oklch(0.72 0.17 330)', cd: 'oklch(0.68 0.13 275)',
+  ack: 'oklch(0.76 0.025 258)',
+};
+const GREY = 'oklch(0.34 0.01 258)';
+const DIM = 'oklch(0.5 0.01 258)';
+const IDLE = 'oklch(0.58 0.008 258)';
+const RED = 'oklch(0.72 0.17 25)';
+const VIOLET = 'oklch(0.72 0.15 300)';
+const AMBER = 'oklch(0.85 0.15 90)';
+const PAY = 'oklch(0.76 0.025 258)';
+const SCOL = { I: 'oklch(0.58 0.008 258)', SC: 'oklch(0.80 0.12 215)', UC: 'oklch(0.82 0.15 140)', UD: 'oklch(0.84 0.16 52)', SD: 'oklch(0.72 0.15 85)' };
+const SNAME = { I: 'Invalid', SC: 'SharedClean', UC: 'UniqueClean', UD: 'UniqueDirty', SD: 'SharedDirty' };
+const STATES = ['I', 'SC', 'UC', 'UD', 'SD'];
+const MEMV = '0x1F00_2A40';
+const DIRTYV = '0xC0DE_0042';
+const LINE = '0x8000_0000';
+
+/* Lane order on a manager's link. TO_IC lanes are driven by the manager, TO_MGR lanes by the interconnect. */
+const LANES_ACE = ['ar', 'aw', 'w', 'r', 'b', 'ac', 'cr', 'cd', 'ack'];
+const LANES_LITE = ['ar', 'aw', 'w', 'r', 'b'];
+const TO_MGR = { r: 1, b: 1, ac: 1 };
+const LTAG = { ar: 'AR', aw: 'AW', w: 'W', r: 'R', b: 'B', ac: 'AC', cr: 'CR', cd: 'CD', ack: 'xACK' };
+
+const TX_ACE = ['ReadShared', 'ReadUnique', 'CleanUnique', 'MakeInvalid', 'WriteBack', 'DVM'];
+const TX_LITE = ['ReadOnce', 'WriteUnique', 'WriteLineUnique'];
+const TXL = { DVM: 'DVM TLBI' };
+const ARSNOOP = { ReadOnce: '0000', ReadShared: '0001', ReadUnique: '0111', CleanUnique: '1011', MakeInvalid: '1101', 'DVM Message': '1111', 'DVM Complete': '1110' };
+const AWSNOOP = { WriteUnique: '000', WriteLineUnique: '001', WriteBack: '011' };
+const ACSNOOP = { ReadOnce: '0000', ReadShared: '0001', ReadUnique: '0111', CleanInvalid: '1001', MakeInvalid: '1101', 'DVM Message': '1111' };
+const SNPOF = { ReadShared: 'ReadShared', ReadUnique: 'ReadUnique', CleanUnique: 'CleanInvalid', MakeInvalid: 'MakeInvalid', ReadOnce: 'ReadOnce', WriteUnique: 'CleanInvalid', WriteLineUnique: 'MakeInvalid', DVM: 'DVM Message' };
+
+const FAULTS = [
+  { id: 'none', label: 'NONE' },
+  { id: 'sfmiss', label: 'FILTER MISS' },
+  { id: 'twowriters', label: 'IGNORED INVALIDATE' },
+  { id: 'nonshare', label: 'NON-SHAREABLE' },
+  { id: 'nosnoop', label: 'NO CR' },
+];
+
+const LEVELS = [
+  { id: 'L1', name: 'One cache, one memory' },
+  { id: 'L2', name: 'Dual-cluster coherent SoC' },
+  { id: 'L3', name: 'ACE-Lite DMA on a coherent port' },
+  { id: 'L4', name: 'Snoop filter or broadcast' },
+  { id: 'L5', name: 'Free editor' },
+];
+
+const TITLES = {
+  L1: 'One cache, one memory, no snoop',
+  L2: 'Two caches, one snoop, one source of data',
+  L3: 'A DMA engine with no cache',
+  L4: 'Snoop filter against broadcast',
+  L5: 'Build your own coherent network',
+};
+
+const NOTES = {
+  L1: 'A single ACE manager with a cache, an interconnect and a memory. Nothing else can hold the line, so no snoop is sent: the interconnect reads memory, returns the line on R, and the manager answers with RACK. Try ReadShared and ReadUnique and compare the state the manager may hold afterwards, then WriteBack.',
+  L2: 'A second cache joins. A read may now find the line in the other cache, so the interconnect has to ask before it answers. Set what CPU1 holds and watch AC, CR and CD move: a dirty line goes cache to cache and memory is never read.',
+  L3: 'A DMA engine has no cache, so it is an ACE-Lite manager: the five AXI channels, no snoop channels, no RACK or WACK. It still needs current data, so the interconnect snoops the caches on its behalf. The DMA is never snooped itself.',
+  L4: 'Three caches. With no filter the interconnect snoops every cache that is not the requester. With a filter it snoops only the caches that may hold the line. The result is identical and the snoop traffic is not. Compare them, then break the filter.',
+  L5: 'Four manager slots. Wire them in or out, rename them and set each to ACE or ACE-Lite. Choose any transaction, any starting states, and any failure.',
+};
+
+const GLOSS = [
+  { name: 'ACE', color: ACE, note: 'AXI Coherency Extensions. AXI4 plus three snoop channels, the shareability attributes and the acknowledgements RACK and WACK.' },
+  { name: 'ACE-Lite', color: ACE, note: 'A subset for managers with no cache, such as a DMA engine. It can issue coherent transactions but is never snooped, and has no snoop channels or acknowledgements.' },
+  { name: 'MOESI', color: VIOLET, note: 'The five line states: Modified (UD), Owned (SD), Exclusive (UC), Shared (SC), Invalid (I). Unique means one holder; dirty means memory is stale.' },
+  { name: 'snoop filter', color: ACE, note: 'A directory in the interconnect recording which caches may hold which lines, so it snoops only those instead of asking every cache.' },
+  { name: 'AC · CR · CD', color: ACE, note: 'Snoop address, snoop response and snoop data. AC runs to a cache; CR and CD run back to the interconnect.' },
+  { name: 'IsShared · PassDirty', color: VIOLET, note: 'Flags on CR and R. IsShared says a copy stays in the responding cache. PassDirty hands responsibility for dirty data to the receiver.' },
+  { name: 'shareability', color: AMBER, note: 'AxDOMAIN says how widely a line is shared. Only shareable accesses are snooped; Non-shareable ones are assumed private.' },
+  { name: 'RACK · WACK', color: C.ack, note: 'The requester’s acknowledgement that it has taken the read response or write response. The interconnect holds the line until it arrives.' },
+  { name: 'DVM', color: C.ac, note: 'Distributed Virtual Memory messages, such as a TLB invalidate. They are not tied to an address: they go to every caching manager.' },
+  { name: 'point of coherency', color: ACE, note: 'The place that orders all requests to a line and so decides who sees what. Here, the interconnect.' },
+];
+
+const PAL = {
+  ace: {
+    name: 'ACE manager', sub: 'caching manager · five AXI channels and three snoop channels',
+    prose: 'A manager with a cache. It has the five AXI channels plus AC, CR and CD, and it acknowledges every cacheable read with RACK and every write with WACK. Its copy of the line is Invalid, SharedClean, UniqueClean, UniqueDirty or SharedDirty: the MOESI states under ACE’s own names.',
+    rules: [
+      'A snoop arrives on AC and is answered with exactly one response on CR, plus data on CD when the response says data is coming.',
+      'It must be able to answer a snoop while its own requests are still outstanding. If the answer waits for its own read to finish, two managers can deadlock waiting for each other.',
+      'Unique means no other cache holds the line. Dirty means memory is stale and someone must eventually write the line back.',
+      'RACK follows every cacheable read once R has been taken, WACK follows every write once B has been taken.',
+    ],
+    ports: [
+      { name: 'ARVALID · ARSNOOP · ARDOMAIN', note: 'out · read request, snoop type and shareability', color: C.ar },
+      { name: 'AWVALID · AWSNOOP · AWDOMAIN', note: 'out · write request, snoop type and shareability', color: C.aw },
+      { name: 'WVALID · WDATA', note: 'out · write data', color: C.w },
+      { name: 'RVALID · RRESP[3:2]', note: 'in · read data, IsShared and PassDirty', color: C.r },
+      { name: 'BVALID', note: 'in · write response', color: C.b },
+      { name: 'ACVALID · ACADDR · ACSNOOP', note: 'in · a snoop', color: C.ac },
+      { name: 'CRVALID · CRRESP[4:0]', note: 'out · snoop response', color: C.cr },
+      { name: 'CDVALID · CDDATA · CDLAST', note: 'out · snoop data', color: C.cd },
+      { name: 'RACK · WACK', note: 'out · acknowledgements', color: C.ack },
+    ],
+  },
+  lite: {
+    name: 'ACE-Lite manager', sub: 'non-caching manager · five AXI channels, coherent transactions',
+    prose: 'A manager with no cache, such as a DMA engine. It uses the five AXI channels, but its transactions carry a shareability domain, so the interconnect snoops the caches for it. It has no AC, CR or CD, and no RACK or WACK. It is never snooped.',
+    rules: [
+      'It can read the latest data and make its writes visible to every cache, but it never holds a line.',
+      'Its accesses must carry a shareable domain. Without one the interconnect does not snoop and the DMA reads or writes around the caches.',
+      'ReadOnce, WriteUnique and WriteLineUnique are the transactions it can use. It cannot issue ReadShared, ReadUnique, CleanUnique, MakeInvalid or WriteBack, because there is no cache line to keep or give back.',
+    ],
+    ports: [
+      { name: 'ARVALID · ARSNOOP · ARDOMAIN', note: 'out · read request', color: C.ar },
+      { name: 'AWVALID · AWSNOOP · AWDOMAIN', note: 'out · write request', color: C.aw },
+      { name: 'WVALID · WDATA', note: 'out · write data', color: C.w },
+      { name: 'RVALID', note: 'in · read data', color: C.r },
+      { name: 'BVALID', note: 'in · write response', color: C.b },
+    ],
+  },
+  ic: {
+    name: 'Coherent interconnect', sub: 'point of coherency · snoop filter or broadcast',
+    prose: 'The block that makes caches coherent. It receives every request, decides which caches could hold the line, sends a snoop to each, collects all the responses and data, reads or writes memory only if it has to, and then answers the requester. It orders requests to the same line, so two writers cannot both win.',
+    rules: [
+      'It must snoop every cache that may hold the line. A snoop filter is only safe if it is a superset of what the caches hold.',
+      'It must not answer the requester until every snoop has been answered. A missing CR stalls the transaction, not just the snooped cache.',
+      'It holds a line until it has seen RACK or WACK, and must not answer another request for that line before then.',
+      'DVM messages are sent to every caching manager, never filtered: they name no address, so no filter could decide.',
+    ],
+    ports: [
+      { name: 'per manager', note: 'five AXI channels each, snoop channels for ACE managers', color: C.ar },
+      { name: 'snoop filter', note: 'internal · which caches may hold which line', color: C.ac },
+      { name: 'serialisation', note: 'internal · one transaction per line at a time' },
+      { name: 'memory port', note: 'AXI · AR, AW, W, R and B only', color: C.r },
+    ],
+  },
+  mem: {
+    name: 'Memory', sub: 'AXI subordinate · DRAM controller',
+    prose: 'A plain AXI subordinate. It never sees a snoop, a state or a cache: only reads and writes. That is why coherence cannot be left to it, and why it may hold stale data while a cache holds the line dirty.',
+    rules: [
+      'It sees AR, AW and W and answers with R and B, exactly as in AXI4.',
+      'It is stale whenever any cache holds the line UniqueDirty or SharedDirty. A read that reaches it without a snoop returns the old value.',
+      'It is updated only by a WriteBack, or by the interconnect writing back dirty data a snoop has just recovered.',
+    ],
+    ports: [
+      { name: 'AR · R', note: 'read request in, read data out', color: C.ar },
+      { name: 'AW · W · B', note: 'write request and data in, response out', color: C.aw },
+    ],
+  },
+};
+
+const REF_SIGNALS = [
+  { name: 'ACVALID · ACREADY', meta: 'AC', color: C.ac, note: 'Snoop address channel handshake. It runs from the interconnect to a caching manager. ACADDR carries the line address, ACSNOOP the snoop transaction and ACPROT the protection attributes.' },
+  { name: 'ACSNOOP[3:0]', meta: 'AC', color: C.ac, note: 'The snoop transaction: ReadOnce 0000, ReadShared 0001, ReadUnique 0111, CleanInvalid 1001, MakeInvalid 1101, DVM Complete 1110, DVM Message 1111.' },
+  { name: 'CRVALID · CRREADY', meta: 'CR', color: C.cr, note: 'Snoop response channel handshake, from the cache back to the interconnect. Every snoop on AC gets exactly one response here.' },
+  { name: 'CRRESP[4:0]', meta: 'CR', color: C.cr, note: 'Bit 0 DataTransfer, bit 1 Error, bit 2 PassDirty, bit 3 IsShared, bit 4 WasUnique. DataTransfer says a CD transfer follows.' },
+  { name: 'CDVALID · CDDATA', meta: 'CD', color: C.cd, note: 'Snoop data channel, from the cache to the interconnect. CDLAST marks the last beat of the line. Sent only when CRRESP[0] is set.' },
+  { name: 'ARSNOOP · AWSNOOP', meta: 'AR · AW', color: C.ar, note: 'The coherent transaction the manager is issuing. ARSNOOP: ReadOnce 0000, ReadShared 0001, ReadUnique 0111, CleanUnique 1011, MakeInvalid 1101, DVM Complete 1110, DVM Message 1111. AWSNOOP: WriteUnique 000, WriteLineUnique 001, WriteBack 011.' },
+  { name: 'ARDOMAIN · AWDOMAIN', meta: 'AR · AW', color: AMBER, note: 'Shareability domain: Non-shareable 00, Inner Shareable 01, Outer Shareable 10, System 11. A Non-shareable access is not snooped.' },
+  { name: 'RRESP[3:2]', meta: 'R', color: C.r, note: 'On an ACE read response the top two bits carry IsShared (bit 3) and PassDirty (bit 2). They tell the requester what state it may hold the line in.' },
+  { name: 'RACK · WACK', meta: 'ack', color: C.ack, note: 'One-cycle acknowledgements from an ACE manager that it has accepted a read response or a write response. The interconnect uses them to know the line has settled. ACE-Lite managers have neither.' },
+  { name: 'CLK · RESETn', meta: 'global', note: 'One rising-edge clock and an active-LOW reset. Every channel is sampled on the rising edge.' },
+];
+
+const REF_BLOCKS = [
+  { name: 'ReadOnce', meta: 'read', color: C.ar, note: 'Read the current value without keeping a copy. No state changes anywhere. The normal read for an ACE-Lite manager.' },
+  { name: 'ReadShared', meta: 'read', color: C.ar, note: 'Read and keep a copy that others may also hold. The requester ends SharedClean if another copy remains, UniqueClean if it is the only one.' },
+  { name: 'ReadUnique', meta: 'read', color: C.ar, note: 'Read a copy that no other cache may keep, because the requester is about to write. Every other copy is invalidated.' },
+  { name: 'CleanUnique', meta: 'upgrade', color: C.ar, note: 'The requester already holds the line shared and wants to write it. No data is read: other copies are invalidated and any dirty one is written back first.' },
+  { name: 'MakeInvalid', meta: 'upgrade', color: C.ar, note: 'Invalidate every other copy without writing anything back. Safe only when the requester is about to overwrite the whole line.' },
+  { name: 'WriteUnique', meta: 'write', color: C.aw, note: 'A partial write from a manager that keeps no copy. Other copies are cleaned and invalidated, then the write reaches memory.' },
+  { name: 'WriteLineUnique', meta: 'write', color: C.aw, note: 'A full-line write from a manager that keeps no copy. Other copies are invalidated without being written back.' },
+  { name: 'WriteBack', meta: 'write', color: C.aw, note: 'A cache gives a dirty line back to memory and ends Invalid. Not snooped, because it makes nobody else’s copy stale.' },
+  { name: 'DVM Message', meta: 'DVM', color: C.ac, note: 'A virtual-memory maintenance operation, such as a TLB invalidate, sent to every caching manager. A second message, Sync, asks for completion, and each manager answers with DVM Complete on AR.' },
+  { name: 'UD · SD · UC · SC · I', meta: 'states', color: VIOLET, note: 'UniqueDirty (Modified), SharedDirty (Owned), UniqueClean (Exclusive), SharedClean (Shared), Invalid. Unique allows a write; dirty means memory is stale; at most one cache may be unique, and at most one shared-dirty.' },
+];
+
+const CHECKLIST = [
+  { n: '1', title: 'Every cache that may hold the line gets a snoop', body: 'The interconnect has to ask each cache that could hold a copy, either by asking all of them or by consulting a filter. A filter that lacks an entry, or loses one without invalidating the cache, silently turns coherence off for that line.', test: 'Break it with FILTER MISS: set CPU1 to UD and read from CPU0 at L4.' },
+  { n: '2', title: 'Only one cache may hold the line unique', body: 'If any cache is UniqueClean or UniqueDirty, no other cache may hold a valid copy. A snooped cache has to act on an invalidating snoop, not just acknowledge it.', test: 'Break it with IGNORED INVALIDATE: ReadUnique from CPU0 while CPU1 holds the line.' },
+  { n: '3', title: 'Use the right shareability domain', body: 'A Non-shareable access is assumed to be private, so the interconnect sends no snoop for it. Anything another manager might cache has to be Inner or Outer Shareable.', test: 'Break it with NON-SHAREABLE: a read while CPU1 holds the line dirty.' },
+  { n: '4', title: 'Answer every snoop exactly once', body: 'Each address on AC gets one response on CR. The interconnect cannot finish the original transaction until it has them all, so one missing response stalls the requester.', test: 'Break it with NO CR: any transaction that snoops a cache.' },
+  { n: '5', title: 'Answer snoops while your own requests are outstanding', body: 'A manager that waits for its own read before answering a snoop can deadlock against another manager doing the same. Snoop handling must not depend on the manager’s own requests completing.', test: 'Not a model control: check this in the manager’s design, not on the wires.' },
+  { n: '6', title: 'Do not lose dirty data', body: 'A dirty line must reach memory or move to another cache. CleanInvalid recovers it before invalidating; PassDirty hands it on; WriteBack returns it. MakeInvalid discards it, so use it only for a full-line overwrite.', test: 'Run WriteLineUnique and WriteUnique from the DMA while CPU1 holds the line UD, and compare.' },
+  { n: '7', title: 'Wait for RACK and WACK before releasing the line', body: 'The interconnect keeps the line busy until the requester acknowledges. Without that, a second request could be answered with a state the first requester has not yet taken.', test: 'Watch the xACK lane: the transaction is not over at R or B.' },
+  { n: '8', title: 'Broadcast DVM, never filter it', body: 'A DVM message names no address, so there is nothing to look up in a filter. It goes to every caching manager, and the Sync that follows is only answered when each has sent DVM Complete.', test: 'Run DVM TLBI from CPU0 with the filter on: every other cache is still snooped.' },
+  { n: '9', title: 'ACE-Lite managers are coherent but not snooped', body: 'A DMA with no cache can use the coherent transactions and sees the latest data, but it must not be given snoop channels and the interconnect must not wait for a response from it.', test: 'Run ReadOnce from the DMA at L3 and look for any traffic on its link other than AR and R.' },
+];
+
+const BASE = () => ({ m0: { n: 'CPU0', on: true, k: 'ace' }, m1: { n: 'CPU1', on: false, k: 'ace' }, m2: { n: 'CPU2', on: false, k: 'ace' }, d: { n: 'DMA', on: false, k: 'lite' } });
+const PRESET = (level) => {
+  const mg = BASE();
+  const o = { level, mg, req: 'm0', txn: 'ReadShared', ls: { m0: 'I', m1: 'I', m2: 'I' }, sf: true, fault: 'none', sel: 'ic' };
+  if (level === 'L2') { mg.m1.on = true; o.ls.m1 = 'UD'; }
+  if (level === 'L3') { mg.m1.on = true; mg.d.on = true; o.ls.m1 = 'UD'; o.req = 'd'; o.txn = 'ReadOnce'; o.sel = 'd'; }
+  if (level === 'L4') { mg.m1.on = true; mg.m2.on = true; o.ls.m1 = 'SC'; o.txn = 'ReadUnique'; }
+  if (level === 'L5') { mg.m1.on = true; mg.m2.on = true; mg.d.on = true; o.ls.m1 = 'UD'; }
+  return o;
+};
+const SLOTS = ['m0', 'm1', 'm2', 'd'];
+
+/* The snooped cache's answer to one snoop. dt: DataTransfer, pd: PassDirty, sh: IsShared, wu: WasUnique. */
+const RESP = (s, sop) => {
+  const z = { dt: 0, pd: 0, sh: 0, wu: 0, next: s };
+  if (s === 'I' || sop === 'DVM Message') return z;
+  const wu = s === 'UC' || s === 'UD' ? 1 : 0, dirty = s === 'UD' || s === 'SD';
+  if (sop === 'ReadShared') {
+    if (s === 'SC') return Object.assign(z, { sh: 1 });
+    if (s === 'UC') return Object.assign(z, { sh: 1, wu: 1, next: 'SC' });
+    return Object.assign(z, { dt: 1, sh: 1, wu, next: 'SD' });
+  }
+  if (sop === 'ReadUnique') return Object.assign(z, { dt: dirty ? 1 : 0, pd: dirty ? 1 : 0, wu, next: 'I' });
+  if (sop === 'CleanInvalid') return Object.assign(z, { dt: dirty ? 1 : 0, wu, next: 'I' });
+  if (sop === 'MakeInvalid') return Object.assign(z, { wu, next: 'I' });
+  return Object.assign(z, { dt: dirty ? 1 : 0, sh: 1, wu });
+};
+const crBits = (r) => '0b' + [r.wu, r.sh, r.pd, 0, r.dt].join('');
+const crWords = (r, s) => {
+  const p = [];
+  if (r.dt) p.push('DataTransfer, so data follows on CD');
+  if (r.sh) p.push('IsShared, because a copy stays here');
+  if (r.pd) p.push('PassDirty, so the dirty line is now the interconnect’s to look after');
+  if (r.wu) p.push('WasUnique');
+  return p.length ? p.join(', ') : s === 'I' ? 'no copy here, nothing to report' : 'nothing to report';
+};
+const listNames = (a) => (a.length === 0 ? 'nobody' : a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
+class Component extends DCLogic {
+  state = Object.assign(PRESET('L1'), { view: 'network', t: 0, running: false, trace: [] });
+
+  componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
+
+  vis(st) { const s = st || this.state; return SLOTS.filter((id) => s.mg[id].on).map((id) => ({ id, name: s.mg[id].n, kind: s.mg[id].k })); }
+  nameOf(id, st) { const s = st || this.state; return id === 'ic' ? 'Interconnect' : id === 'mem' ? 'Memory' : s.mg[id].n; }
+  norm(st) {
+    const mg = this.vis(st);
+    const R = mg.find((m) => m.id === st.req) || mg[0];
+    const ok = R.kind === 'ace' ? TX_ACE : TX_LITE;
+    const txn = ok.indexOf(st.txn) >= 0 ? st.txn : ok[0];
+    return { mg, R, txn };
+  }
+  startIssues(st) {
+    const mg = this.vis(st).filter((m) => m.kind === 'ace');
+    const S = (m) => st.ls[m.id] || 'I';
+    const uniq = mg.filter((m) => S(m) === 'UC' || S(m) === 'UD'), valid = mg.filter((m) => S(m) !== 'I'), sd = mg.filter((m) => S(m) === 'SD');
+    if (uniq.length && valid.length > 1) return 'This start is illegal: a cache holds the line Unique while another holds a valid copy. A real system never reaches it, so the result below is not meaningful.';
+    if (sd.length > 1) return 'This start is illegal: at most one cache may hold the line SharedDirty, because only one may be responsible for the dirty data.';
+    return '';
+  }
+
+  /* One event per link and lane per cycle. Everything on screen (wires, nodes, waveform, trace) reads
+     this one list, so they cannot disagree. link is a manager id, 'mem' or 'ic'. */
+  plan(st) {
+    const N = this.norm(st), mg = N.mg, R = N.R, txn = N.txn, flt = st.fault;
+    const nm = (id) => (mg.find((m) => m.id === id) || {}).name;
+    const S0 = {}; mg.forEach((m) => { S0[m.id] = m.kind === 'ace' ? (st.ls[m.id] || 'I') : 'I'; });
+    const cur = Object.assign({}, S0), chg = [], list = [];
+    const E = (t, link, lane, op, key, tx, stl, x) => list.push(Object.assign({ t, link, lane, op, key, tx, stl, kind: 'on' }, x || {}));
+    const rn = R.name, IC = 'The interconnect', txl = TXL[txn] || txn;
+    const isW = txn === 'WriteBack' || txn === 'WriteUnique' || txn === 'WriteLineUnique';
+    const shareable = flt !== 'nonshare';
+    const domT = shareable ? 'Inner Shareable (0b01)' : 'Non-shareable (0b00)', domB = shareable ? '01' : '00';
+    const others = mg.filter((m) => m.kind === 'ace' && m.id !== R.id);
+    const holders = others.filter((m) => S0[m.id] !== 'I');
+    const sop = SNPOF[txn];
+    const reqLane = isW ? 'aw' : 'ar', reqLab = isW ? 'AW' : 'AR';
+    const enc = isW ? AWSNOOP[txn] : ARSNOOP[txn === 'DVM' ? 'DVM Message' : txn];
+    const why = {
+      ReadShared: 'It wants a readable copy and will take a shared or a unique one.',
+      ReadUnique: 'It wants the only copy because it is about to write, so every other copy must go.',
+      CleanUnique: 'It already holds the line ' + SNAME[S0[R.id]] + ' and wants to write it. It needs exclusivity, not data.',
+      MakeInvalid: 'It will overwrite the whole line, so it needs no data, only every other copy gone.',
+      ReadOnce: 'It wants the current value and will keep no copy.',
+      DVM: 'A DVM Message carrying a TLB invalidate. It names no address.',
+      WriteBack: 'It is evicting a line it holds ' + SNAME[S0[R.id]] + ' and will end Invalid.',
+      WriteUnique: 'A partial write from a manager that keeps no copy.',
+      WriteLineUnique: 'A full-line write from a manager that keeps no copy.',
+    }[txn];
+    const doneInfo = (extra) => Object.assign({ list, chg, S0, cur, N, R, txn, mg, isW, tgt: [], resp: [], violation: null, hang: false, mem: 'none' }, extra || {});
+
+    E(1, R.id, reqLane, txl + (txn === 'DVM' ? ' · TLBI' : ''), 'req',
+      rn + ' issues ' + txl + ' on ' + reqLab + ': ' + (isW ? 'AWSNOOP' : 'ARSNOOP') + ' = 0b' + enc + ', ' + (isW ? 'AWDOMAIN' : 'ARDOMAIN') + ' = ' + domT + '. ' + why,
+      reqLab + ' ' + txl, { enc, dom: domB });
+
+    /* A transaction a manager is not allowed to issue from its present state. */
+    let pre = null;
+    if (txn === 'CleanUnique' && S0[R.id] !== 'SC' && S0[R.id] !== 'SD') pre = { title: 'Transaction not allowed in this state', rule: 'CleanUnique is only issued by a cache that already holds the line shared, SharedClean or SharedDirty. A manager with no copy has to use ReadUnique, which fetches the data as well.', detail: rn + ' holds the line ' + SNAME[S0[R.id]] + ', so there is nothing to make unique.' };
+    if (txn === 'WriteBack' && S0[R.id] !== 'UD' && S0[R.id] !== 'SD') pre = { title: 'Transaction not allowed in this state', rule: 'A WriteBack returns dirty data. A cache that holds the line clean has nothing to return: it can drop the line, or announce the drop with Evict.', detail: rn + ' holds the line ' + SNAME[S0[R.id]] + ', which is not dirty.' };
+    if (pre) {
+      E(2, 'ic', 'ic', 'rejected', 'pre', IC + ' sees a request that cannot be legal from ' + rn + '’s present state and has no way to serve it. ' + pre.detail, 'REJECTED', { kind: 'err' });
+      return doneInfo({ period: 5, vT: 2, violation: pre, endT: 2 });
+    }
+
+    if (isW) E(2, R.id, 'w', 'data ' + (txn === 'WriteBack' ? DIRTYV : '0x00AB_CD01'), 'wdat',
+      rn + ' sends the write data on W' + (txn === 'WriteBack' ? ': ' + DIRTYV + ', the dirty line' : ': 0x00AB_CD01') + '. WLAST marks the end. Address and data travel separately, so the interconnect can already be working on the address.', 'W data');
+
+    /* ---------------- DVM: message, snoop all, sync, complete ---------------- */
+    if (txn === 'DVM') {
+      const tg = others, victim = flt === 'nosnoop' && tg.length ? tg[0] : null;
+      E(2, 'ic', 'ic', 'broadcast', 'lk', 'A DVM Message names no address, so there is nothing to look up in a filter. ' + IC + ' will send it to ' + (tg.length ? listNames(tg.map((m) => m.name)) : 'nobody, because no other manager has a cache') + '.', tg.length ? 'DVM · all caches' : 'DVM · no other cache');
+      let t = 3;
+      if (tg.length) {
+        tg.forEach((m) => E(t, m.id, 'ac', 'DVM Message', 'ac', IC + ' sends the DVM Message on AC to ' + m.name + ': ACSNOOP = 0b1111. The same message goes to every caching manager.', 'AC DVM Message', { enc: '1111' }));
+        tg.forEach((m) => {
+          if (victim && victim.id === m.id) E(t + 1, m.id, 'cr', 'no response', 'nocr', m.name + ' never raises CRVALID. The snoop on AC has been accepted but nothing comes back.', 'CR missing', { kind: 'err' });
+          else E(t + 1, m.id, 'cr', 'CRRESP 0b00000', 'cr', m.name + ' answers on CR with CRRESP = 0b00000: message received. No data moves for a DVM message.', 'CR 0b00000', { crr: '00000' });
+        });
+        if (victim) {
+          E(t + 2, 'ic', 'ic', 'waiting', 'hang', IC + ' is waiting for the last response and cannot move on. Nothing it holds can be released.', 'WAITING', { kind: 'err' });
+          return doneInfo({ period: t + 6, vT: t + 2, hang: true, tgt: tg, endT: t + 2, violation: this.vio('nosnoop', { rn, victim: victim.name }) });
+        }
+      }
+      const tD = tg.length ? t + 2 : 3;
+      E(tD, R.id, 'r', 'R · OKAY', 'r', IC + ' answers ' + rn + ' on R with RRESP = OKAY and no data: the message has been accepted. The invalidate itself is not known to be finished.', 'R OKAY', { rr: 'OKAY' });
+      E(tD + 1, R.id, 'ack', 'RACK', 'ack', rn + ' takes the response and raises RACK.', 'RACK');
+      E(tD + 1, R.id, 'ar', 'DVM Message · Sync', 'sync', rn + ' now sends a second DVM Message, Sync, on AR. Sync asks ' + IC + ' to tell it when every earlier operation has completed everywhere.', 'AR Sync', { enc: '1111' });
+      if (tg.length) {
+        tg.forEach((m) => E(tD + 3, m.id, 'ac', 'DVM Message · Sync', 'ac2', IC + ' forwards the Sync on AC to ' + m.name + '.', 'AC Sync', { enc: '1111' }));
+        tg.forEach((m) => E(tD + 4, m.id, 'cr', 'CRRESP 0b00000', 'cr2', m.name + ' acknowledges the Sync on CR.', 'CR 0b00000', { crr: '00000' }));
+        tg.forEach((m) => E(tD + 5, m.id, 'ar', 'DVM Complete', 'cmp', m.name + ' has finished the invalidate and says so with a DVM Complete on its own AR channel: ARSNOOP = 0b1110. This is the one time an ACE manager issues a request in answer to a snoop.', 'AR DVM Complete', { enc: '1110' }));
+        E(tD + 6, 'ic', 'ic', 'all complete', 'ic2', IC + ' has a DVM Complete from every caching manager, so the TLB invalidate has finished everywhere.', 'ALL COMPLETE');
+      }
+      const tR = tg.length ? tD + 7 : tD + 3;
+      E(tR, R.id, 'r', 'R · OKAY', 'r2', IC + ' answers the Sync on R. ' + rn + ' now knows the TLB invalidate has completed in every cache.', 'R Sync done', { rr: 'OKAY' });
+      E(tR + 1, R.id, 'ack', 'RACK', 'ack2', rn + ' raises RACK. The DVM operation is over.', 'RACK');
+      return doneInfo({ period: tR + 3, vT: tR + 1, tgt: tg, endT: tR + 1, dvm: true, tD, tR });
+    }
+
+    /* ---------------- which caches are snooped ---------------- */
+    let tgt = [], lk = '', stl = '';
+    if (txn === 'WriteBack') { lk = 'A WriteBack needs no snoop: nobody else can hold the line Unique, and a Shared copy stays valid. ' + IC + ' forwards the write to memory.'; stl = 'no snoop'; }
+    else if (!shareable) { lk = (isW ? 'AWDOMAIN' : 'ARDOMAIN') + ' is Non-shareable, so ' + IC + ' treats the line as private to ' + rn + '. No filter lookup, no snoop.'; stl = 'Non-shareable · no snoop'; }
+    else if (st.sf) {
+      if (flt === 'sfmiss') {
+        lk = 'Snoop filter miss: it has no entry for this line, so no snoop is sent.' + (holders.length ? ' The entry is stale: ' + listNames(holders.map((m) => m.name + ' (' + S0[m.id] + ')')) + ' really holds the line.' : ' Nothing was cached elsewhere, so the miss does no harm here.');
+        stl = 'filter MISS'; tgt = [];
+      } else if (holders.length) {
+        tgt = holders; lk = 'Snoop filter hit: ' + listNames(holders.map((m) => m.name)) + ' may hold the line. Only ' + (holders.length > 1 ? 'they' : 'it') + ' will be snooped; the other ' + (others.length - holders.length === 1 ? 'cache is' : 'caches are') + ' left alone.'.replace('the other  caches are left alone.', '');
+        if (holders.length === others.length) lk = 'Snoop filter hit: ' + listNames(holders.map((m) => m.name)) + ' may hold the line, so ' + (holders.length > 1 ? 'all of them' : 'it') + ' will be snooped.';
+        stl = 'filter HIT · ' + holders.map((m) => m.name).join(', ');
+      } else { lk = 'Snoop filter miss: no cache holds the line, so no snoop is needed. Memory is the only source.'; stl = 'filter miss · no holder'; }
+    } else {
+      tgt = others;
+      lk = others.length ? 'No filter: ' + IC + ' snoops every other caching manager, ' + listNames(others.map((m) => m.name)) + ', whether or not it holds the line.' : 'No filter, but no other caching manager exists, so there is nobody to snoop.';
+      stl = others.length ? 'broadcast · ' + others.length + ' snoop' + (others.length > 1 ? 's' : '') : 'no other cache';
+    }
+    E(2, 'ic', 'ic', stl, 'lk', lk, stl);
+
+    const victim = flt === 'nosnoop' && tgt.length ? (tgt.find((m) => S0[m.id] !== 'I') || tgt[0]) : null;
+    const ignorer = flt === 'twowriters' && sop && ['ReadUnique', 'CleanInvalid', 'MakeInvalid'].indexOf(sop) >= 0 ? (tgt.find((m) => S0[m.id] !== 'I') || null) : null;
+
+    /* ---------------- snoop, respond, collect ---------------- */
+    let tS = 2;
+    const resp = [];
+    if (tgt.length) {
+      tgt.forEach((m) => E(3, m.id, 'ac', sop, 'ac', IC + ' sends ' + sop + ' on AC to ' + m.name + ': ACSNOOP = 0b' + ACSNOOP[sop] + '. ' + m.name + ' holds the line ' + SNAME[S0[m.id]] + '.', 'AC ' + sop, { enc: ACSNOOP[sop] }));
+      tgt.forEach((m) => {
+        const s = S0[m.id];
+        if (victim && victim.id === m.id) { E(4, m.id, 'cr', 'no response', 'nocr', m.name + ' never raises CRVALID. The snoop on AC was accepted and nothing comes back.', 'CR missing', { kind: 'err' }); return; }
+        const r = RESP(s, sop);
+        if (ignorer && ignorer.id === m.id) { r.dt = 0; r.pd = 0; r.sh = 0; r.wu = 0; r.next = s; }
+        resp.push({ m, r, s, t: r.dt ? 5 : 4 });
+        E(4, m.id, 'cr', 'CRRESP ' + crBits(r), 'cr',
+          ignorer && ignorer.id === m.id
+            ? m.name + ' answers on CR with CRRESP = ' + crBits(r) + ', which says it has nothing to give up, but it does not invalidate its ' + s + ' copy. The response is legal looking and the cache is still holding the line.'
+            : m.name + ' (' + s + ') answers on CR with CRRESP = ' + crBits(r) + ': ' + crWords(r, s) + '. ' + (r.next === s ? 'It stays ' + s + '.' : 'It moves from ' + s + ' to ' + r.next + '.'),
+          'CR ' + crBits(r), { crr: crBits(r).slice(2) });
+        if (r.next !== s) { chg.push({ t: 4, id: m.id, from: s, to: r.next }); cur[m.id] = r.next; }
+        if (r.dt) E(5, m.id, 'cd', 'CDDATA ' + DIRTYV, 'cd', m.name + ' sends the line on CD: ' + DIRTYV + ', with CDLAST on the final beat. This is newer than memory, which still holds ' + MEMV + '.', 'CD data');
+      });
+      if (victim) {
+        E(5, 'ic', 'ic', 'waiting', 'hang', IC + ' has every response except ' + victim.name + '’s. It cannot choose a data source or answer ' + rn + ', and it cannot release the line.', 'WAITING', { kind: 'err' });
+        return doneInfo({ period: 9, vT: 5, hang: true, tgt, resp, endT: 5, violation: this.vio('nosnoop', { rn, victim: victim.name }) });
+      }
+      tS = Math.max.apply(null, resp.map((x) => x.t));
+    }
+    const tD = tS + 1;
+    const provider = resp.find((x) => x.r.dt);
+    const anySh = resp.some((x) => x.r.sh), anyPd = resp.some((x) => x.r.pd);
+    const needMemWrite = isW || (txn === 'CleanUnique' && provider && !provider.r.pd);
+    let tR, src = 'none';
+
+    if (txn === 'WriteBack') {
+      E(tD, 'ic', 'ic', 'forward', 'dec', IC + ' forwards the WriteBack to memory.', 'to memory');
+    } else if (tgt.length) {
+      E(tD, 'ic', 'ic', 'collected', 'dec',
+        'All ' + (resp.length > 1 ? resp.length + ' snoop responses are' : 'snoop response is') + ' in. ' +
+          (isW ? (provider ? 'The dirty line recovered on CD will be merged with ' + rn + '’s write and written to memory once.' : 'Nobody had dirty data to recover. The write can go to memory.')
+            : needMemWrite ? 'The dirty line from ' + provider.m.name + ' has to reach memory before ' + rn + ' may own the line.'
+            : provider ? 'The data comes from ' + provider.m.name + '’s cache, not memory. Memory is not read.'
+            : (txn === 'CleanUnique' || txn === 'MakeInvalid') ? 'Every other copy is gone, so ' + rn + ' may hold the line Unique.'
+            : 'No cache supplied data, so memory is read.'),
+        'responses in');
+    } else if (!isW && txn !== 'CleanUnique' && txn !== 'MakeInvalid') {
+      E(tD, 'ic', 'ic', 'read memory', 'dec', 'Nothing was snooped, so memory is the only source. ' + IC + ' reads it.', 'to memory');
+    }
+
+    /* ---------------- memory and the response ---------------- */
+    if (isW) {
+      E(tD, 'mem', 'aw', 'AW', 'maw', IC + ' writes the line to memory. AW goes first, then the data.', 'AW');
+      E(tD + 1, 'mem', 'w', 'W ' + (provider ? 'merged' : 'data'), 'mw', 'The data follows on W' + (provider ? ', the recovered dirty line already merged with the new write' : '') + '.', 'W');
+      E(tD + 2, 'mem', 'b', 'B', 'mb', 'Memory accepts the write and answers on B.', 'B');
+      tR = tD + 3; src = 'writes';
+      E(tR, R.id, 'b', 'B · OKAY', 'b', IC + ' answers ' + rn + ' on B: the write is complete and visible to every cache.', 'B OKAY');
+      if (R.kind === 'ace') E(tR + 1, R.id, 'ack', 'WACK', 'ack', rn + ' takes the response and raises WACK. The interconnect may now release the line.', 'WACK');
+    } else if (txn === 'CleanUnique' || txn === 'MakeInvalid') {
+      if (needMemWrite) {
+        E(tD, 'mem', 'aw', 'AW', 'maw', IC + ' writes the recovered dirty line to memory first. AW goes first, then the data.', 'AW');
+        E(tD + 1, 'mem', 'w', 'W data', 'mw', 'The line follows on W: ' + DIRTYV + '.', 'W');
+        E(tD + 2, 'mem', 'b', 'B', 'mb', 'Memory is now current and answers on B.', 'B');
+        tR = tD + 3; src = 'writes';
+      } else { tR = tD; src = 'none'; }
+      E(tR, R.id, 'r', 'R · no data', 'r', IC + ' answers ' + rn + ' on R with RRESP = OKAY and no data. ' + rn + ' already has what it needs; it now holds the line Unique.', 'R no data', { rr: 'OKAY' });
+      E(tR + 1, R.id, 'ack', 'RACK', 'ack', rn + ' takes the response and raises RACK.', 'RACK');
+    } else {
+      const flags = anyPd ? 'PassDirty' : anySh ? 'IsShared' : 'unique';
+      if (provider) {
+        tR = tD; src = 'cache';
+      } else {
+        E(tD, 'mem', 'ar', 'AR', 'mar', IC + ' reads the line from memory on AR.', 'AR');
+        E(tD + 1, 'mem', 'r', 'R ' + MEMV, 'mr', 'Memory returns the line on R: ' + MEMV + '.', 'R');
+        tR = tD + 2; src = 'mem';
+      }
+      const stale = src === 'mem' && others.some((m) => (S0[m.id] === 'UD' || S0[m.id] === 'SD'));
+      E(tR, R.id, 'r', 'R · ' + flags, 'r',
+        IC + ' returns the line to ' + rn + ' on R: ' + (src === 'cache' ? DIRTYV + ', from ' + provider.m.name + '’s cache' : MEMV + ', from memory') + '. RRESP[3:2] = ' + (anyPd ? 'PassDirty' : anySh ? 'IsShared' : 'neither flag') + '. ' +
+          (txn === 'ReadOnce' ? 'A ReadOnce keeps no copy, so no state changes.' : anyPd ? rn + ' receives the dirty line and is now responsible for it.' : anySh ? 'A copy stays elsewhere, so ' + rn + ' must hold it Shared.' : 'Nobody else holds it, so ' + rn + ' may hold it Unique.') +
+          (stale ? ' This is the OLD value: a newer one is sitting in a cache that was never asked.' : ''),
+        'R ' + flags, { rr: flags, stale });
+      if (R.kind === 'ace') E(tR + 1, R.id, 'ack', 'RACK', 'ack', rn + ' takes the response and raises RACK. Until now the line was in flight; now it has settled.', 'RACK');
+    }
+
+    /* requester's final state */
+    let rEnd = S0[R.id];
+    if (txn === 'ReadShared') rEnd = anySh || anyPd ? (anyPd ? 'SD' : 'SC') : 'UC';
+    if (txn === 'ReadUnique') rEnd = anyPd ? 'UD' : 'UC';
+    if (txn === 'CleanUnique') rEnd = S0[R.id] === 'SD' ? 'UD' : 'UC';
+    if (txn === 'MakeInvalid') rEnd = 'UD';
+    if (txn === 'WriteBack') rEnd = 'I';
+    if (R.kind === 'lite') rEnd = 'I';
+    if (rEnd !== S0[R.id]) { chg.push({ t: tR, id: R.id, from: S0[R.id], to: rEnd }); cur[R.id] = rEnd; }
+    E(tR + 1, 'ic', 'ic2', 'update', 'upd', IC + ' records the new holders in the line’s directory entry' + (st.sf ? ', the snoop filter' : '') + ' and keeps the line busy until the acknowledgement.', 'line settled');
+
+    /* ---------------- did anything break ---------------- */
+    const V = (k, x) => this.vio(k, Object.assign({ rn }, x));
+    const uniq = mg.filter((m) => m.kind === 'ace' && (cur[m.id] === 'UC' || cur[m.id] === 'UD'));
+    const valid = mg.filter((m) => m.kind === 'ace' && cur[m.id] !== 'I');
+    const endS = listNames(mg.filter((m) => m.kind === 'ace').map((m) => m.name + ' ' + cur[m.id]));
+    const dirtyMissed = others.filter((m) => (S0[m.id] === 'UD' || S0[m.id] === 'SD') && tgt.indexOf(m) < 0 && txn !== 'WriteBack');
+    let violation = null;
+    const missed = txn === 'WriteBack' ? [] : holders.filter((m) => tgt.indexOf(m) < 0);
+    if (missed.length && (flt === 'nonshare' || (flt === 'sfmiss' && st.sf))) violation = V(flt, { endS, who: missed[0].name, isW, txn });
+    else if (uniq.length && valid.length > 1) violation = V(flt === 'twowriters' ? 'twowriters' : 'dual', { endS });
+    else if (dirtyMissed.length) violation = V(flt === 'nonshare' ? 'nonshare' : flt === 'sfmiss' ? 'sfmiss' : 'stale', { endS, who: dirtyMissed[0].name, isW, txn });
+    else if (flt === 'nonshare' && txn !== 'WriteBack' && holders.length) violation = V('nonshare', { endS, who: holders[0].name, isW, txn });
+    else if (flt === 'sfmiss' && st.sf && holders.length && txn !== 'WriteBack') violation = V('sfmiss', { endS, who: holders[0].name, isW, txn });
+    const last = Math.max.apply(null, list.map((e) => e.t));
+    return doneInfo({ period: last + 3, vT: last + 1, endT: last + 1, tgt, resp, provider, src, tR, tD, violation, endS, holders, others });
+  }
+
+  vio(k, x) {
+    const T = {
+      nosnoop: { title: 'SNOOP RESPONSE MISSING', rule: 'Every snoop address on AC must be answered by exactly one response on CR. The interconnect cannot finish the original transaction until every snooped manager has answered, so one missing response stalls the requester.', detail: x.victim + ' never answers. ' + x.rn + ' waits for ever and the line stays locked: no other request for it can proceed either.' },
+      twowriters: { title: 'TWO CACHES HOLD THE LINE UNIQUE', rule: 'At most one cache may hold a line in a Unique state, and when one does no other cache may hold a valid copy. A snooped cache has to act on an invalidating snoop, not just answer it.', detail: 'Final states: ' + x.endS + '. Both can now write the line and neither sees the other’s writes.' },
+      dual: { title: 'UNIQUE STATE WITH ANOTHER COPY', rule: 'At most one cache may hold a line in a Unique state, and when one does no other cache may hold a valid copy.', detail: 'Final states: ' + x.endS + '.' },
+      sfmiss: { title: 'SNOOP FILTER MISSED A COPY', rule: 'A snoop filter must record every cache that may hold the line. An entry that is missing, or dropped without invalidating the cache, means a snoop that was needed is never sent.', detail: x.who + ' holds the line and was never asked. ' + (x.isW ? 'Its copy survives the write and will overwrite it later.' : x.rn + ' read memory, which is stale: it got ' + MEMV + ' when the latest value is ' + DIRTYV + '.') + ' Final states: ' + x.endS + '.' },
+      nonshare: { title: 'WRONG SHAREABILITY DOMAIN', rule: 'Only Inner Shareable and Outer Shareable accesses are snooped. A Non-shareable access is taken to be private to its manager, so no other cache is consulted.', detail: x.who + ' holds the line and was never asked. ' + (x.isW ? 'Its copy survives the write and will overwrite it later.' : x.rn + ' read memory and got ' + MEMV + (x.who ? ' while the latest value ' + DIRTYV + ' is in a cache' : '') + '.') + ' Final states: ' + x.endS + '.' },
+      stale: { title: 'DIRTY LINE NEVER SNOOPED', rule: 'Every cache that may hold the line must be snooped by a coherent transaction. A dirty copy that is missed makes memory stale and the requester’s data wrong.', detail: x.who + ' holds dirty data and was not asked. Final states: ' + x.endS + '.' },
+    };
+    return T[k];
+  }
+
+  /* ---------------------------------------------------------------- state at time t */
+  stateAt(id, t) {
+    const p = this.planCache(), s = this.state;
+    let v = p.S0[id] || 'I';
+    p.chg.forEach((c) => { if (c.id === id && c.t <= t) v = c.to; });
+    return v;
+  }
+  planCache() { return this.plan(this.state); }
+  icNow(p, t) {
+    let cur = null;
+    p.list.forEach((e) => { if (e.link === 'ic' && e.t <= t) cur = e; });
+    return cur;
+  }
+  memState(p, t) {
+    const dirty = (tt) => p.mg.some((m) => { let v = p.S0[m.id]; p.chg.forEach((c) => { if (c.id === m.id && c.t <= tt) v = c.to; }); return v === 'UD' || v === 'SD'; });
+    const wrote = p.list.some((e) => e.link === 'mem' && e.lane === 'b' && e.t <= t);
+    const was = p.mg.some((m) => p.S0[m.id] === 'UD' || p.S0[m.id] === 'SD');
+    if (wrote) return { stale: false, text: DIRTYV + ' · updated' };
+    return dirty(t) || (was && p.list.some((e) => e.link === 'mem' && e.lane === 'b')) ? { stale: true, text: MEMV + ' · STALE' } : { stale: false, text: MEMV + ' · current' };
+  }
+
+  /* ---------------------------------------------------------------- trace */
+  traceFor(t) {
+    const p = this.plan(this.state), N = p.N;
+    if (t === 0) {
+      const ace = p.mg.filter((m) => m.kind === 'ace');
+      return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Idle. ' + N.R.name + ' is armed with ' + (TXL[N.txn] || N.txn) + '. ' + (ace.length ? 'Line states: ' + ace.map((m) => m.name + ' ' + p.S0[m.id]).join(', ') + '. ' : '') + (this.state.sf ? 'The interconnect has a snoop filter.' : 'The interconnect has no filter and will broadcast.') + (this.state.fault !== 'none' ? ' Failure armed: ' + (FAULTS.find((f) => f.id === this.state.fault) || {}).label + '.' : '') };
+    }
+    const evs = p.list.filter((e) => e.t === t);
+    if (!evs.length) {
+      if (p.violation && t >= p.vT) return { cycle: t, state: 'RULE BROKEN', color: RED, text: p.violation.title + '. ' + p.violation.detail };
+      if (p.hang) return { cycle: t, state: 'STALLED', color: RED, text: 'Still waiting. The transaction cannot complete and the line is locked.' };
+      return { cycle: t, state: 'IDLE', color: IDLE, text: 'Transaction finished. Final states: ' + (p.endS || p.mg.filter((m) => m.kind === 'ace').map((m) => m.name + ' ' + (p.cur[m.id] || 'I')).join(', ')) + '. Every channel is idle.' };
+    }
+    const seen = {}, txt = [];
+    evs.sort((a, b) => (a.link === 'ic' ? -1 : 0) - (b.link === 'ic' ? -1 : 0)).forEach((e) => { const k = e.key; if (!seen[k]) { seen[k] = 1; txt.push(e.tx); } });
+    const first = evs.find((e) => e.link !== 'ic') || evs[0];
+    const bad = evs.some((e) => e.kind === 'err');
+    return { cycle: t, state: first.stl || first.op, color: bad ? RED : first.link === 'ic' ? ACE : C[first.lane] || ACE, text: txt.join(' ') };
+  }
+
+  tick = () => {
+    const per = this.plan(this.state).period;
+    const next = (this.state.t + 1) % per;
+    this.setState((s) => ({ t: next, trace: s.trace.concat([this.traceFor(next)]).slice(-14) }));
+  };
+  run = () => {
+    if (this.state.running) { clearInterval(this.timer); this.timer = null; this.setState({ running: false }); return; }
+    this.timer = setInterval(this.tick, 720);
+    this.setState({ running: true });
+  };
+  reset = () => {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    this.setState({ t: 0, running: false, trace: [] });
+  };
+  patch = (o) => { this.reset(); this.setState(o); };
+
+  /* ---------------------------------------------------------------- waveform */
+  waveGeom(rowSpec, cyc, t) {
+    const CELL = 92, HI = 3, LO = 23, MID = 13, TW = 5;
+    const tint = (c) => c.replace(')', ' / 0.16)');
+    const waveRows = rowSpec.map((row) => {
+      const paths = [], texts = [];
+      const col = row.color || 'oklch(0.68 0.008 258)';
+      if (row.kind === 'clk') {
+        let d = '';
+        for (let i = 0; i < cyc; i++) { const x0 = i * CELL, xm = x0 + CELL / 2, x1 = x0 + CELL; d += 'M' + x0 + ',' + LO + ' L' + x0 + ',' + HI + ' L' + xm + ',' + HI + ' L' + xm + ',' + LO + ' L' + x1 + ',' + LO + ' '; }
+        paths.push({ d, fill: 'none', stroke: 'oklch(0.42 0.012 258)', dash: 'none' });
+      } else if (row.kind === 'bus') {
+        let i = 0;
+        while (i < cyc) {
+          const v = row.values[i];
+          let j = i;
+          while (j + 1 < cyc && row.values[j + 1] === v) j++;
+          const x0 = i * CELL, x1 = (j + 1) * CELL;
+          if (v === '' || v === undefined || v === null) paths.push({ d: 'M' + x0 + ',' + MID + ' H' + x1, fill: 'none', stroke: 'oklch(0.34 0.01 258)', dash: '3 4' });
+          else { paths.push({ d: 'M' + x0 + ',' + MID + ' L' + (x0 + TW) + ',' + HI + ' H' + (x1 - TW) + ' L' + x1 + ',' + MID + ' L' + (x1 - TW) + ',' + LO + ' H' + (x0 + TW) + ' Z', fill: tint(col), stroke: col, dash: 'none' }); texts.push({ l: x0, w: x1 - x0, v, fill: col }); }
+          i = j + 1;
+        }
+      } else {
+        let d = '';
+        for (let i = 0; i < cyc; i++) {
+          const high = row.values[i] === 1, y = high ? HI : LO, x0 = i * CELL;
+          if (i > 0 && (row.values[i - 1] === 1) !== high) d += 'M' + x0 + ',' + (high ? LO : HI) + ' L' + x0 + ',' + y + ' ';
+          d += 'M' + x0 + ',' + y + ' H' + (x0 + CELL) + ' ';
+        }
+        paths.push({ d, fill: 'none', stroke: col, dash: 'none' });
+      }
+      return { name: row.name, color: col, w: cyc * CELL, paths, texts };
+    });
+    const waveHdr = Array.from({ length: cyc }, (_, i) => ({ label: 'T' + i, color: i === t ? ACE : 'oklch(0.48 0.01 258)' }));
+    return { waveRows, waveHdr };
+  }
+  waveRowsFor(p, cyc, t) {
+    const L = p.list;
+    const at = (i, f) => L.filter((e) => e.t === i && f(e))[0];
+    const bit = (f) => Array.from({ length: cyc }, (_, i) => (f(i) ? 1 : 0));
+    const bus = (f) => Array.from({ length: cyc }, (_, i) => f(i) || '');
+    const on = (link, lane) => (e) => e.link === link && e.lane === lane && e.kind === 'on';
+    const V = (name, color, link, lane) => ({ name, kind: 'bit', color, values: bit((i) => !!at(i, on(link, lane))) });
+    const B = (name, color, link, lane, f) => ({ name, kind: 'bus', color, values: bus((i) => { const e = at(i, on(link, lane)); return e ? f(e) : ''; }) });
+    const R = p.R, rn = R.name, rows = [{ name: 'CLK', kind: 'clk' }];
+    if (p.isW) {
+      rows.push(V('AWVALID · ' + rn, C.aw, R.id, 'aw'), B('AWSNOOP', C.aw, R.id, 'aw', (e) => '0b' + e.enc), B('AWDOMAIN', AMBER, R.id, 'aw', (e) => '0b' + e.dom), V('WVALID · ' + rn, C.w, R.id, 'w'));
+    } else {
+      rows.push(V('ARVALID · ' + rn, C.ar, R.id, 'ar'), B('ARSNOOP', C.ar, R.id, 'ar', (e) => '0b' + e.enc), B('ARDOMAIN', AMBER, R.id, 'ar', (e) => '0b' + e.dom));
+    }
+    (p.tgt || []).slice(0, 3).forEach((m) => {
+      rows.push(V('ACVALID · ' + m.name, C.ac, m.id, 'ac'), B('ACSNOOP · ' + m.name, C.ac, m.id, 'ac', (e) => '0b' + e.enc));
+      rows.push(V('CRVALID · ' + m.name, C.cr, m.id, 'cr'), B('CRRESP · ' + m.name, C.cr, m.id, 'cr', (e) => '0b' + e.crr));
+      if ((p.resp || []).some((x) => x.m.id === m.id && x.r.dt)) rows.push(V('CDVALID · ' + m.name, C.cd, m.id, 'cd'));
+    });
+    if (p.isW) rows.push(V('BVALID · ' + rn, C.b, R.id, 'b'));
+    else rows.push(V('RVALID · ' + rn, C.r, R.id, 'r'), B('RRESP[3:2]', C.r, R.id, 'r', (e) => e.rr || ''));
+    if (R.kind === 'ace' && !p.hang) rows.push(V((p.isW ? 'WACK · ' : 'RACK · ') + rn, C.ack, R.id, 'ack'));
+    if (p.src === 'mem') rows.push(V('mem ARVALID', C.ar, 'mem', 'ar'), V('mem RVALID', C.r, 'mem', 'r'));
+    if (p.src === 'writes') rows.push(V('mem AWVALID', C.aw, 'mem', 'aw'), V('mem WVALID', C.w, 'mem', 'w'), V('mem BVALID', C.b, 'mem', 'b'));
+    return this.waveGeom(rows, cyc, t);
+  }
+
+  /* ---------------------------------------------------------------- scene */
+  scene(p) {
+    const st = this.state, t = st.t, mg = p.mg, R = p.R;
+    const evAt = (link, lane) => p.list.filter((e) => e.t === t && e.link === link && e.lane === lane)[0];
+    const outE = [], backE = [], labels = [], pads = [];
+    const SP = 15, MGR_R = 190, IC_L = 370, IC_W = 170, IC_R = IC_L + IC_W, MEM_L = 730;
+    let y = 14; const box = {};
+    mg.forEach((m) => { const n = (m.kind === 'ace' ? LANES_ACE : LANES_LITE).length, h = n * SP + 38; box[m.id] = { x: 0, y, w: 190, h }; y += h + 22; });
+    const total = y - 22 + 14;
+    const memH = 176, memY = 14 + (total - 28) / 2 - memH / 2;
+    const lane = (link, ln, yy, x1, x2, back, tag, side) => {
+      const ev = evAt(link, ln), col = ev ? (ev.kind === 'err' ? RED : C[ln]) : GREY;
+      const d = back ? 'M' + x2 + ',' + yy + ' H' + x1 : 'M' + x1 + ',' + yy + ' H' + x2;
+      const mk = ev ? (ev.kind === 'err' ? 'err' : ln) : 'idle';
+      (back ? backE : outE).push({ d, sw: ev ? 2.2 : 1.2, stroke: col, dash: ev ? '7 7' : 'none', marker: 'url(#arw-' + mk + ')' });
+      pads.push({ x: x1 - 2.5, y: yy - 3, fill: col }, { x: x2 - 2.5, y: yy - 3, fill: col });
+      labels.push({ x: x1 + 10, y: yy - 14, label: ev ? tag + ' ' + ev.op : tag, color: ev ? col : DIM });
+    };
+    mg.forEach((m) => {
+      const b = box[m.id], lanes = m.kind === 'ace' ? LANES_ACE : LANES_LITE;
+      lanes.forEach((ln, i) => {
+        const yy = b.y + 28 + i * SP, tag = ln === 'ack' ? (p.isW ? 'WACK' : 'RACK') : LTAG[ln];
+        lane(m.id, ln, yy, MGR_R, IC_L, !!TO_MGR[ln], tag);
+      });
+    });
+    const mly = { ar: -40, aw: -20, w: 0, r: 20, b: 40 }, cyM = memY + memH / 2;
+    ['ar', 'aw', 'w', 'r', 'b'].forEach((ln) => lane('mem', ln, cyM + mly[ln], IC_R, MEM_L, !!TO_MGR[ln], LTAG[ln]));
+
+    const sel = st.sel, ic = this.icNow(p, t), ms = this.memState(p, t);
+    const phaseOf = (id) => { const e = p.list.filter((x) => x.t === t && x.link === id && x.lane !== 'ic')[0]; return e; };
+    const nodes = mg.map((m) => {
+      const b = box[m.id], s = this.stateAt(m.id, t), role = m.id === R.id;
+      const e = phaseOf(m.id), snooped = p.list.some((x) => x.t === t && x.link === m.id && x.lane === 'ac');
+      const stl = m.kind === 'lite' ? 'non-caching' : 'line ' + s + ' · ' + SNAME[s];
+      return {
+        key: m.id, label: m.name, sub: m.kind === 'ace' ? 'ACE manager · cache' : 'ACE-Lite manager · no cache',
+        range: role ? 'REQUESTER · ' + (TXL[p.txn] || p.txn) : snooped ? 'being snooped' : m.kind === 'lite' ? 'never snooped' : 'snoop target',
+        rangeColor: role ? ACE : snooped ? C.ac : undefined,
+        accent: ACE, width: b.w, height: b.h, x: b.x, y: b.y, selected: sel === m.id,
+        state: stl, stateColor: m.kind === 'lite' ? IDLE : (p.violation && p.vT <= t && (s === 'UC' || s === 'UD') && p.mg.filter((q) => q.kind === 'ace' && this.stateAt(q.id, t) !== 'I').length > 1) ? RED : SCOL[s],
+        onClick: () => this.setState({ sel: m.id }), controls: [],
+      };
+    });
+    const icBad = ic && ic.kind === 'err';
+    nodes.push({
+      key: 'ic', label: 'Coherent interconnect', sub: 'point of coherency', range: st.sf ? 'snoop filter ON' : 'broadcast · no filter',
+      accent: ACE, width: IC_W, height: total - 28, x: IC_L, y: 14, selected: sel === 'ic',
+      state: ic ? ic.stl : 'idle', stateColor: icBad ? RED : ic ? ACE : IDLE, onClick: () => this.setState({ sel: 'ic' }), controls: [],
+    });
+    nodes.push({
+      key: 'mem', label: 'Memory', sub: 'AXI subordinate · DRAM controller', range: 'line ' + LINE, accent: ACE, width: 190, height: memH, x: MEM_L, y: memY,
+      selected: sel === 'mem', state: ms.text, stateColor: ms.stale ? RED : IDLE, onClick: () => this.setState({ sel: 'mem' }), controls: [],
+    });
+    return { cw: MEM_L + 190 + 10, ch: total, outEdges: outE, backEdges: backE, edgeLabels: labels, pads, nodes };
+  }
+
+  /* ---------------------------------------------------------------- controls */
+  chip(label, on, color, onClick) {
+    const c = color || ACE;
+    return { label, onClick, color: on ? c : 'oklch(0.62 0.01 258)', bg: on ? 'color-mix(in oklch, ' + c + ' 16%, oklch(0.20 0.011 258))' : 'oklch(0.20 0.011 258)', border: on ? 'color-mix(in oklch, ' + c + ' 44%, transparent)' : 'oklch(0.3 0.012 258)' };
+  }
+  groups(p) {
+    const st = this.state, mg = p.mg, R = p.R, g = [];
+    g.push({ title: 'REQUESTER', color: 'oklch(0.48 0.01 258)', note: '', rows: [{ label: '', chips: mg.map((m) => this.chip(m.name, m.id === R.id, ACE, () => this.patch({ req: m.id, txn: (m.kind === 'ace' ? TX_ACE : TX_LITE).indexOf(st.txn) >= 0 ? st.txn : (m.kind === 'ace' ? 'ReadShared' : 'ReadOnce'), sel: m.id }))) }] });
+    const allowed = R.kind === 'ace' ? TX_ACE : TX_LITE;
+    g.push({ title: 'TRANSACTION', color: 'oklch(0.48 0.01 258)', note: R.kind === 'lite' ? 'An ACE-Lite manager has no cache, so it cannot upgrade or write back a line.' : '', rows: [{ label: '', chips: allowed.map((x) => this.chip(TXL[x] || x, x === p.txn, C.ar, () => {
+      const o = { txn: x }, ls = Object.assign({}, st.ls);
+      if (x === 'CleanUnique' && ls[R.id] !== 'SC' && ls[R.id] !== 'SD') { ls[R.id] = 'SC'; o.ls = ls; }
+      if (x === 'WriteBack' && ls[R.id] !== 'UD' && ls[R.id] !== 'SD') { ls[R.id] = 'UD'; o.ls = ls; }
+      this.patch(o);
+    })) }] });
+    const caches = mg.filter((m) => m.kind === 'ace');
+    if (caches.length) g.push({ title: 'LINE STATE IN EACH CACHE', color: 'oklch(0.48 0.01 258)', note: '', rows: caches.map((m) => ({ label: m.name, chips: STATES.map((s) => this.chip(s, (st.ls[m.id] || 'I') === s, SCOL[s], () => this.patch({ ls: Object.assign({}, st.ls, { [m.id]: s }) }))) })) });
+    if (st.level !== 'L1' && st.level !== 'L3') g.push({ title: 'INTERCONNECT', color: 'oklch(0.48 0.01 258)', note: st.sf ? 'With a filter, only caches it lists are snooped.' : 'Without a filter, every other cache is snooped.', rows: [{ label: '', chips: [this.chip('SNOOP FILTER', st.sf, ACE, () => this.patch({ sf: true })), this.chip('BROADCAST', !st.sf, ACE, () => this.patch({ sf: false }))] }] });
+    g.push({ title: 'BREAK IT', color: RED, note: this.faultNote(p), rows: [{ label: '', chips: FAULTS.map((f) => this.chip(f.label, st.fault === f.id, f.id === 'none' ? ACE : RED, () => this.patch({ fault: f.id }))) }] });
+    if (st.level === 'L5') g.push({ title: 'EDITOR', color: 'oklch(0.48 0.01 258)', note: 'WIRED connects a manager to the interconnect. ACE gives it a cache and snoop channels; LITE does not.', rows: SLOTS.map((id) => ({
+      label: '', hasInput: true, name: st.mg[id].n,
+      onInput: (e) => { const v = (e && e.target ? e.target.value : '').slice(0, 14); this.setState((s) => ({ mg: Object.assign({}, s.mg, { [id]: Object.assign({}, s.mg[id], { n: v || ' ' }) }) })); },
+      chips: [
+        this.chip('WIRED', st.mg[id].on, ACE, () => { const on = !st.mg[id].on; if (!on && SLOTS.filter((x) => st.mg[x].on).length < 2) return; this.patch({ mg: Object.assign({}, st.mg, { [id]: Object.assign({}, st.mg[id], { on }) }), req: !on && st.req === id ? SLOTS.filter((x) => x !== id && st.mg[x].on)[0] : st.req }); }),
+        this.chip('ACE', st.mg[id].k === 'ace', ACE, () => this.patch({ mg: Object.assign({}, st.mg, { [id]: Object.assign({}, st.mg[id], { k: 'ace' }) }) })),
+        this.chip('LITE', st.mg[id].k === 'lite', ACE, () => this.patch({ mg: Object.assign({}, st.mg, { [id]: Object.assign({}, st.mg[id], { k: 'lite' }) }) })),
+      ],
+    })) });
+    return g;
+  }
+  faultNote(p) {
+    const f = this.state.fault;
+    if (f === 'none') return 'Cause each failure on purpose. The page names the rule it breaks.';
+    if (p.violation) return '';
+    return ({
+      sfmiss: 'No effect with this setup. It needs the filter on, a cache holding the line, and a coherent transaction.',
+      twowriters: 'No effect with this setup. It needs an invalidating transaction (ReadUnique, CleanUnique, MakeInvalid, WriteUnique or WriteLineUnique) and another cache holding the line.',
+      nonshare: 'No effect with this setup. It needs another cache holding the line.',
+      nosnoop: 'No effect with this setup. It needs at least one cache to be snooped.',
+    })[f] || '';
+  }
+
+  renderVals() {
+    const st = this.state, p = this.plan(st), t = st.t;
+    const sc = this.scene(p);
+    const e = p.list.filter((x) => x.t === t);
+    const phase = e.length ? (e.find((x) => x.link !== 'ic') || e[0]).lane.toUpperCase().replace('IC2', 'IC') : 'IDLE';
+    const sel = st.sel, kindOf = (id) => (id === 'ic' || id === 'mem' ? id : st.mg[id].k);
+    const info = PAL[kindOf(sel)] || PAL.ic;
+    const nm = this.nameOf(sel);
+    const showV = p.violation && t >= p.vT;
+    const geo = this.waveRowsFor(p, p.period, t);
+    const R = p.R, tg = (p.tgt || []).map((m) => m.name);
+    const base = {
+      isNetwork: st.view === 'network', isReference: st.view === 'reference', isChecklist: st.view === 'checklist',
+      views: [{ id: 'network', label: 'Network', color: ACE }, { id: 'reference', label: 'Reference', color: VIOLET }, { id: 'checklist', label: 'Checklist', color: AMBER }],
+      view: st.view, onView: (id) => this.setState({ view: id }),
+      levels: LEVELS, level: st.level,
+      onLevel: (id) => { this.reset(); this.setState(PRESET(id)); },
+      levelTitle: TITLES[st.level], levelNote: NOTES[st.level],
+      levelLabel: st.level + ' · ' + LEVELS.find((x) => x.id === st.level).name,
+      selName: nm === ' ' ? info.name : (sel === 'ic' || sel === 'mem' ? info.name : nm + ' · ' + info.name), selSub: info.sub, selProse: info.prose, selRules: info.rules, selPorts: info.ports,
+      trace: st.trace.length ? st.trace : [this.traceFor(0)],
+      showWave: this.props.showWaveform !== false,
+      refSignals: REF_SIGNALS, refBlocks: REF_BLOCKS, checklist: CHECKLIST, glossary: GLOSS,
+      groups: this.groups(p),
+      hasViolation: !!showV, vioTitle: p.violation ? p.violation.title : '', vioRule: p.violation ? p.violation.rule : '', vioDetail: p.violation ? p.violation.detail : '',
+      topoLabel: 'TOPOLOGY · ' + p.mg.length + ' MANAGER' + (p.mg.length > 1 ? 'S' : '') + ' · click a block',
+      phaseLine: 'T' + t + ' · ' + phase + (showV ? ' · RULE BROKEN' : ''),
+      canvasNote: 'Each manager has its own lanes to the interconnect. Wires to the right are driven by the manager, wires to the left by the interconnect. The three snoop lanes, AC, CR and CD, exist only on ACE managers. An ACE-Lite manager has five lanes and no acknowledgement.',
+      canvasNote2: this.startIssues(st),
+      crumbs: [
+        { label: R.name, color: ACE, active: e.some((x) => x.link === R.id) },
+        { label: 'interconnect', color: ACE, active: e.some((x) => x.link === 'ic') },
+        { label: tg.length ? 'snoop ' + tg.join(', ') : 'no snoop', color: p.hang ? RED : ACE, active: e.some((x) => (x.lane === 'ac' || x.lane === 'cr' || x.lane === 'cd')) },
+        { label: 'memory', color: ACE, active: e.some((x) => x.link === 'mem') },
+      ],
+      statusLine: st.level + ' · ACE',
+      statusNote: R.name + ' ' + (TXL[p.txn] || p.txn) + (tg.length ? ' · snoops ' + tg.join(', ') : ' · no snoop'),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      decodeText: this.decode(p, t),
+      waveScope: R.name.toUpperCase() + (tg.length ? ' AND ' + tg.join(', ').toUpperCase() : ''),
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr, waveRev: (TXL[p.txn] || p.txn).toUpperCase(),
+    };
+    return Object.assign(base, sc);
+  }
+
+  decode(p, t) {
+    const R = p.R, txn = TXL[p.txn] || p.txn, name = (id) => this.nameOf(id);
+    const lines = [];
+    lines.push(R.name + ' · ' + txn + ' · line ' + LINE);
+    if (t === 0) return lines[0] + '. ' + (this.state.fault === 'none' ? 'Nothing has been issued.' : 'A failure is armed and nothing has happened yet.');
+    const stNow = p.mg.filter((m) => m.kind === 'ace').map((m) => m.name + ' ' + this.stateAt(m.id, t));
+    return lines[0] + '. Now: ' + (stNow.length ? stNow.join(' · ') : 'no caches') + '.' + (p.src === 'cache' ? ' Data source: a cache.' : p.src === 'mem' ? ' Data source: memory.' : '');
+  }
+}
+</script>
+</body>
+</html>
